@@ -237,7 +237,7 @@ jobs:
       # anchore/sbom-action v0.20.6 ships Syft v1.33.0. The output file name
       # is set explicitly, so the artifact holds one CycloneDX JSON document
       # under a stable name.
-      - uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: plugins/zendesk-connector
           format: cyclonedx
