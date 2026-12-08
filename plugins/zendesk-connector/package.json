@@ -6,11 +6,11 @@
   "author": "SureForgeTech",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SureForgeTech/zendesk-mcp.git"
+    "url": "git+https://github.com/SureForgeTech/sureforge-zendesk.git"
   },
-  "homepage": "https://github.com/SureForgeTech/zendesk-mcp#readme",
+  "homepage": "https://github.com/SureForgeTech/sureforge-zendesk#readme",
   "bugs": {
-    "url": "https://github.com/SureForgeTech/zendesk-mcp/issues"
+    "url": "https://github.com/SureForgeTech/sureforge-zendesk/issues"
   },
   "keywords": [
     "zendesk",

@@ -3,18 +3,22 @@
 ## Current position
 
 The repository is an OAuth-only local MCP server for Zendesk Support. It
-currently provides status validation, ticket search, ticket reads, ticket
-creation, ticket updates, ticket comments, read-only lists of brands,
-groups, users, organizations, ticket fields, and ticket forms, plus a
-local service-operations console.
+currently ships **31 tools — 28 read and 3 write**: status validation, ticket
+search, ticket reads, ticket creation, ticket updates, ticket comments, and
+read-only reads of brands, groups, users, organizations, ticket fields,
+ticket forms, views, view tickets, triggers, ticket audits, attachments and
+macros, plus the group, organization and user relationships. A local
+service-operations console sits alongside it. The tool table in the root
+`README.md` is generated from the tool policy, so it is the current list.
 
 It is not yet an organization-ready shared service. Authorization policy,
 auditability, deployment, and release engineering have shipped; the largest
 gaps are multi-user OAuth isolation (a design in
-`docs/multi-user-oauth-isolation.md`), broader Zendesk resource coverage
-beyond the landed tools, a live run of the read-only end-to-end harness
-against a disposable Zendesk sandbox, signed release artifacts, and the
-independent security review that v1.0 requires.
+`docs/multi-user-oauth-isolation.md`), the resource modules that are designed
+but not yet built (automations, SLA policies, and Guide content), a live run
+of the read-only end-to-end harness against a disposable Zendesk sandbox,
+signed release artifacts, and the independent security review that v1.0
+requires.
 
 Customer-specific brands, groups, dashboard IDs, ticket counts, URLs, and
 operational handoff notes belong in a customer deployment or private operations
@@ -30,6 +34,13 @@ The product remains OAuth-only. API-token and password authentication are out
 of scope.
 
 ## Roadmap
+
+Status below was read from the tree on 2026-12-08:
+`plugins/zendesk-connector/src/policy.ts` for the tool surface, `CHANGELOG.md`
+for what is prepared, and `docs/release-records.md` for what is released.
+`CHANGELOG.md` carries prepared sections for `0.4.0`
+through `0.7.0`; `docs/release-records.md` and the only tag, `v0.6.0`, record
+one released version.
 
 ### v0.4: Public-project baseline
 
@@ -67,10 +78,16 @@ of scope.
 
 ### v0.7: Zendesk resource coverage
 
+Status: **partial** — what shipped is in the tree, what is left is designed in
+[resource-module-design.md](resource-module-design.md) and not built.
+
 - Extend brands, groups, users, and organizations beyond their existing
-  read-only lists.
-- Add views, triggers, macros, automations, and SLA resources.
-- Add Guide categories, sections, and articles.
+  read-only lists. **Shipped** — each family has a single-record read, and the
+  organization/user relationship reads are in the tool set.
+- Add views, triggers, macros, automations, and SLA resources. **Partial** —
+  views, triggers and macros shipped; automations and SLA policies are
+  designed, not built.
+- Add Guide categories, sections, and articles. **Designed, not built.**
 - Investigate and add supported Explore dashboard/report operations when a
   documented and sandbox-verified API surface exists; until then, follow this
   product's browser-only boundary ([explore-boundary.md](explore-boundary.md)).
@@ -88,21 +105,29 @@ of scope.
 ## Buildable today
 
 The following work can be completed in the current repository without needing
-new Zendesk credentials or customer-side configuration:
+new Zendesk credentials or customer-side configuration.
 
-1. Design the resource modules for the Zendesk resources that are not yet
-   in the tool set (views, triggers, macros, automations, SLA policies,
-   and Guide content), specifying each module's OAuth scopes and
-   read/write behavior without enabling untested production writes
-   (design: [resource-module-design.md](resource-module-design.md)).
-2. Extend the brands, groups, users, and organizations tools beyond their
-   existing read-only lists.
-3. Record the current browser-only boundary for this product while Explore API
-   endpoints and scopes remain unverified
-   ([explore-boundary.md](explore-boundary.md)).
-4. Document the migration and breaking-change process for
-   existing deployments ([migration-guide.md](migration-guide.md)); upgrade
-   and rollback guidance already exists in `docs/operations.md`.
+The four items this section used to list are **done**: the module designs
+exist ([resource-module-design.md](resource-module-design.md)), the brands,
+groups, users and organizations tools have single-record reads and
+relationship reads, the browser-only boundary is recorded
+([explore-boundary.md](explore-boundary.md)), and the migration process is
+documented ([migration-guide.md](migration-guide.md)).
+
+What is left that still needs no credentials:
+
+1. Build the modules that are designed but not implemented — automations, SLA
+   policies, and Guide categories, sections and articles — from
+   [resource-module-design.md](resource-module-design.md), confirming every
+   candidate OAuth scope before any code references it and regenerating the
+   tool tables with `node scripts/generate-tool-tables.mjs --write`.
+2. Extend the hermetic end-to-end harness to the three write tools. It
+   currently exercises the read tools only, so a write-path regression is
+   caught by the unit tests alone.
+
+A live run of that harness against a disposable Zendesk sandbox is **not** in
+this list: the harness needs no credentials, the account does. It is recorded
+as a gap under [Current position](#current-position).
 
 ## Explicit non-goals
 
