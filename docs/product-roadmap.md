@@ -35,9 +35,10 @@ of scope.
 
 ## Roadmap
 
-Status below was read from the tree on 2026-12-08: `src/policy.ts` for the
-tool surface, `CHANGELOG.md` for what is prepared, and `docs/release-records.md`
-for what is released. `CHANGELOG.md` carries prepared sections for `0.4.0`
+Status below was read from the tree on 2026-12-08:
+`plugins/zendesk-connector/src/policy.ts` for the tool surface, `CHANGELOG.md`
+for what is prepared, and `docs/release-records.md` for what is released.
+`CHANGELOG.md` carries prepared sections for `0.4.0`
 through `0.7.0`; `docs/release-records.md` and the only tag, `v0.6.0`, record
 one released version.
 

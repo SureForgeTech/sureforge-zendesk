@@ -412,7 +412,7 @@ runs-on: ${{ fromJSON(vars.LINUX_RUNNER_LABELS || '["self-hosted", ...]') }}
 
 **Disposition: merged in PR #96** (issue #42).
 
-**Updated 2026-12-08, re-read against `main` @ `705ff68`.** `scripts/generate-tool-tables.mjs` now writes the tool table in `README.md`, `docs/tool-contracts.md` and `plugins/zendesk-connector/README.md`, and the read-only allowlist in `plugins/zendesk-connector/.env.example`, from `ALL_TOOLS` in `src/policy.ts`; `npm run check` fails when those blocks drift. What is left by hand is prose that names individual tools — `AGENTS.md`, `docs/single-tenant-deployment.md`, `CHANGELOG.md` and the harness in `e2e/run-e2e.mjs` — so the table and the allowlist can no longer desynchronise, but a renamed tool still needs those mentions edited.
+**Updated 2026-12-08, re-read against `main` @ `705ff68`.** `scripts/generate-tool-tables.mjs` now writes the tool table in `README.md`, `docs/tool-contracts.md` and `plugins/zendesk-connector/README.md`, and the read-only allowlist in `plugins/zendesk-connector/.env.example`, from `ALL_TOOLS` in `plugins/zendesk-connector/src/policy.ts`; `npm run check` fails when those blocks drift. Of the twelve files in the table below, the other eight are still written by hand, and other files name tools too — `docs/resource-module-design.md`, `docs/migration-guide.md`, `docs/critical-review-2026-10-29.md` and `plugins/zendesk-connector/e2e/mock.test.mjs` among them. So the table and the allowlist can no longer desynchronise, but a renamed tool still needs those mentions edited.
 
 **Confirmed.** A repository-wide grep for the tool names returns **293 occurrences across 21 files**. Files that carry the tool set by hand:
 
