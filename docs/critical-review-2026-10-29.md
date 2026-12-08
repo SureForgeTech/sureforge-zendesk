@@ -17,9 +17,9 @@ Sections 3–5 below are this agent's findings. **Section 6** adds the findings 
 
 Copy this block on its own; the full evidence for every finding is in sections 3–7.
 
-**44 findings — 4 High, 20 Medium, 19 Low, 1 Info.** 36 fixed and merged, 2 closed by decision, **6 open**, each with a filed issue.
+**44 findings — 4 High, 20 Medium, 19 Low, 1 Info.** 42 fixed and merged, 2 closed by decision, **0 open**.
 
-**Done.** Every item this review put first is merged; §8 says which pull request each finding landed in. **Still open:** M1 (#42), M2 (#43), M6 (#50), M7 (#51), M8 (#52) and M11 (#55) — six deferred refactors. M13 (#48) is closed by decision: 0.6.1 was never tagged or published, the tree moved to 0.7.0 as the next release, and the tag and publish are the owner's to make once the npm prerequisites in `docs/release-checklist.md` are armed.
+**Done.** Every item this review put first is merged; §8 says which pull request each finding landed in. The six refactors this review left open are merged too, recorded here on 2026-12-08 after re-reading the tree: M1 (#42, PR #96), M2 (#43, PR #100), M6 (#50, PR #89), M7 (#51, PR #102), M8 (#52, PR #116) and M11 (#55, PR #119). M13 (#48) is closed by decision: 0.6.1 was never tagged or published, the tree moved to 0.7.0 as the next release, and the tag and publish are the owner's to make once the npm prerequisites in `docs/release-checklist.md` are armed.
 
 | ID | Sev | Area | Finding | Location | Issue | Disposition |
 |---|---|---|---|---|---|---|
@@ -36,17 +36,17 @@ Copy this block on its own; the full evidence for every finding is in sections 3
 | S10 | Low | Security | No PKCE *(acknowledged in the docs)* | `oauth-setup.ts:463-475` | — | Closed by decision |
 | S11 | Low | Security | `zendesk_status` discloses the token-file path | `auth.ts:370-378` | #41 | **Merged** — PR #73 |
 | S12 | Info | Security | CI falls back to self-hosted runners if the guard var is deleted | `ci.yml` | #40 | **Merged** — PR #76 |
-| M1 | Med | Maint | The tool list is written out by hand in twelve files | `docs/`, `README.md` | #42 | Open — deferred refactor |
-| M2 | Med | Maint | `safeJson` triplicated; `errorMessage` + mode predicates duplicated | `auth.ts:631` etc. | #43 | Open — deferred refactor |
+| M1 | Med | Maint | The tool list is written out by hand in twelve files | `docs/`, `README.md` | #42 | **Merged** — PR #96 |
+| M2 | Med | Maint | `safeJson` triplicated; `errorMessage` + mode predicates duplicated | `auth.ts:631` etc. | #43 | **Merged** — PR #100 |
 | M3 | Med | Maint | `destructiveHint: false` hardcoded for all three write tools | `server.ts:467-474` | #44 | **Merged** — PR #74 |
 | M4 | Med | Maint | `tags: []` silently clears every tag on a ticket | `server.ts:199,501` | #45 | **Merged** — PR #74 |
 | M5 | Med | Maint | `npm run e2e:mock` never runs in CI | `ci.yml:43` | #46 | **Merged** — PR #76 |
-| M6 | Low | Maint | Unsound generic cast on unvalidated JSON | `client.ts:110` | #50 | Open — deferred refactor |
-| M7 | Low | Maint | Global `fetch` bypasses the injectable fetcher | `oauth-setup.ts:578` | #51 | Open — deferred refactor |
-| M8 | Low | Maint | 4 env-access styles, 4 validation policies | `auth.ts`, `policy.ts`, `client.ts` | #52 | Open — deferred refactor |
+| M6 | Low | Maint | Unsound generic cast on unvalidated JSON | `client.ts:110` | #50 | **Merged** — PR #89 |
+| M7 | Low | Maint | Global `fetch` bypasses the injectable fetcher | `oauth-setup.ts:578` | #51 | **Merged** — PR #102 |
+| M8 | Low | Maint | 4 env-access styles, 4 validation policies | `auth.ts`, `policy.ts`, `client.ts` | #52 | **Merged** — PR #116 |
 | M9 | Low | Maint | `.env.example` documents 8 of ~16 `ZENDESK_*` vars | `.env.example` | #53 | **Merged** — PR #78 |
 | M10 | Low | Maint | Console duplicates domain constants server↔frontend | `server.mjs:46` | #54 | **Merged** — PR #79 |
-| M11 | Low | Maint | `server.ts` concentrates 12 tool definitions in one function | `server.ts` | #55 | Open — deferred refactor |
+| M11 | Low | Maint | `server.ts` concentrates 12 tool definitions in one function | `server.ts` | #55 | **Merged** — PR #119 |
 | M12 | Med | Maint | The three write tools are never invoked by any test | `server.test.ts:147` | #47 | **Merged** — PR #71 |
 | M13 | Med | Maint | Version drift: `0.6.1` vs only `v0.6.0` tagged | `package.json` | #48 | **Closed by decision** — 0.6.1 never tagged or published; the tree moved to 0.7.0 as the next release |
 | M14 | Low | Maint | Audit gate hides a live moderate advisory | `@hono/node-server@2.1.1` | #49 | **Merged** — PR #76 |
@@ -80,19 +80,19 @@ Three classes of real defect were found.
 2. **The agent-facing tool contract had behavioural defects.** Two of the twelve tools returned data that did not match their own description: `zendesk_get_ticket` reads a `users` side-load it never requests (so comment authors never resolve), and `zendesk_search_tickets` labels non-ticket search results as tickets and hands back broken ticket URLs.
 3. **Write-path semantics were unsafe and undocumented.** `tags: []` silently cleared every tag on a ticket, and all three write tools were annotated `destructiveHint: false` — including one that sends an irreversible public reply.
 
-**Overall verdict: 44 findings — 4 High, 20 Medium, 19 Low, 1 Info** across security (14), maintainability (14) and usability (15), plus 1 Info. 36 are fixed and merged, 1 was closed by decision, and **7 remain open** with a filed issue for each.
+**Overall verdict: 44 findings — 4 High, 20 Medium, 19 Low, 1 Info** across security (14), maintainability (14) and usability (15), plus 1 Info. 42 are fixed and merged, 2 were closed by decision, and **none remain open**.
 
 **Current state after the fixes of this round:**
 - Both credential leaks are **merged** — PR #29 for the setup path and PR #71 for the runtime path.
 - The security and correctness findings are merged; §8 says which pull request each one landed in.
 - **41 issues** filed, `#30`–`#70`, mapped to findings in §8.
-- **Six findings are still open**, each with a filed issue: M1, M2, M6, M7, M8 and M11. M13 (#48) is closed by decision — 0.6.1 was never tagged or published and the tree moved to 0.7.0 as the next release.
+- **No findings are open.** The six deferred refactors this review left open are merged: M1 (PR #96), M2 (PR #100), M6 (PR #89), M7 (PR #102), M8 (PR #116) and M11 (PR #119). M13 (#48) is closed by decision — 0.6.1 was never tagged or published and the tree moved to 0.7.0 as the next release.
 
 ---
 
 ## 2. Prioritised action list
 
-> **Status after the fixes of this round.** Items 1 and 2 below are **done**: S1 merged via PR #29, and S0/P1/P2/M12 merged in PR #71. Every finding in the list below has a filed issue (`#30`–`#70`) — see §8 for the mapping and for where each one landed.
+> **Status after the fixes of this round.** Every item in the list below is **merged**: items 1 and 2 landed first (S1 in PR #29, U1 in PR #74), and items 11 and 12 — the two refactors this list left for last — merged as M1 in PR #96 and M2 in PR #100. Every finding in the list below has a filed issue (`#30`–`#70`) — see §8 for the mapping and for where each one landed.
 
 | Rank | ID | Severity | Area | Title |
 |---|---|---|---|---|
@@ -132,7 +132,7 @@ Three classes of real defect were found.
 
 **Impact.** The failure path never writes the token to the token file, so **the printed copy is the only copy** — into shell scrollback, a CI log, or an agent transcript. A secondary variant: an intercepting proxy or error page that echoes the request body would inline the `client_secret` sent in the same POST (`oauth-setup.ts:584-593`).
 
-**Fix already exists.** `origin/ci/oauth-exchange-redaction` (`ed5b30d`, "fix: redact the token-exchange error body") wraps the payload in `redact()`. It is open as **PR #29** and is not an ancestor of `main`.
+**Fix already exists.** `origin/ci/oauth-exchange-redaction` (`ed5b30d`, "fix: redact the token-exchange error body") wraps the payload in `redact()`. It was open as **PR #29** and not an ancestor of `main` when this review was written; PR #29 is now merged.
 
 **Remediation.**
 1. Merge PR #29.
@@ -410,7 +410,9 @@ runs-on: ${{ fromJSON(vars.LINUX_RUNNER_LABELS || '["self-hosted", ...]') }}
 
 ### M1 — Medium — The tool list is written out by hand in twelve files
 
-**Disposition: open — deferred refactor.**
+**Disposition: merged in PR #96** (issue #42).
+
+**Updated 2026-12-08, re-read against `main` @ `705ff68`.** `scripts/generate-tool-tables.mjs` now writes the tool table in `README.md`, `docs/tool-contracts.md` and `plugins/zendesk-connector/README.md`, and the read-only allowlist in `plugins/zendesk-connector/.env.example`, from `ALL_TOOLS` in `src/policy.ts`; `npm run check` fails when those blocks drift. What is left by hand is prose that names individual tools — `AGENTS.md`, `docs/single-tenant-deployment.md`, `CHANGELOG.md` and the harness in `e2e/run-e2e.mjs` — so the table and the allowlist can no longer desynchronise, but a renamed tool still needs those mentions edited.
 
 **Confirmed.** A repository-wide grep for the tool names returns **293 occurrences across 21 files**. Files that carry the tool set by hand:
 
@@ -442,7 +444,9 @@ plus the code itself (`plugins/zendesk-connector/src/server.ts` — 48, `src/pol
 
 ### M2 — Medium — `safeJson` triplicated; `errorMessage` and mode predicates duplicated
 
-**Disposition: open — deferred refactor.**
+**Disposition: merged in PR #100** (issue #43).
+
+**Updated 2026-12-08, re-read against `main` @ `705ff68`.** One definition of each survives: `safeJson` in `src/json.ts`, `errorMessage` in `src/errors.ts` and `isOAuthMode` in `src/oauthModes.ts`. `auth.ts`, `client.ts` and `oauth-setup.ts` import `safeJson`; `auth.ts`, `health.ts` and `oauth-setup.ts` import `isOAuthMode`, so the two predicates below are one function again.
 
 **Confirmed.** Identical helper bodies in three modules:
 
@@ -560,7 +564,9 @@ The suite covers the **read** tools only — no write tool name (`zendesk_create
 
 ### M6 — Low — `client.ts:110` performs an unsound generic cast
 
-**Disposition: open — deferred refactor.**
+**Disposition: merged in PR #89** (issue #50).
+
+**Updated 2026-12-08, re-read against `main` @ `705ff68`.** `client.request` now takes `collection` and `object` options that validate the envelope and fail with the fixed `INVALID_ENVELOPE_MESSAGE`; 32 call sites across the nine tool modules opt in, and `src/responseSchemas.ts` holds the two shape checks. The cast itself is still `return payload as T` (`client.ts:148`) for a caller that opts out, so the boundary is validated where a tool declares a shape rather than everywhere.
 
 **Confirmed.** `plugins/zendesk-connector/src/client.ts:109-110`
 
@@ -576,7 +582,9 @@ The suite covers the **read** tools only — no write tool name (`zendesk_create
 
 ### M7 — Low — `oauth-setup.ts` uses global `fetch`, bypassing the injectable fetcher
 
-**Disposition: open — deferred refactor.**
+**Disposition: merged in PR #102** (issue #51).
+
+**Updated 2026-12-08, re-read against `main` @ `705ff68`.** Both exchange paths in `oauth-setup.ts` take `fetchImpl: typeof fetch = globalThis.fetch` and call it instead of the global, so a test substitutes a fetcher the way `client.ts` and `auth.ts` already do; `oauth-setup.test.ts` covers the exchange with one injected.
 
 **Confirmed.** `oauth-setup.ts:578`
 
@@ -592,7 +600,9 @@ Every other HTTP call site in the project injects a fetcher so tests can substit
 
 ### M8 — Low — Environment-variable handling has four access styles and four validation policies
 
-**Disposition: open — deferred refactor.**
+**Disposition: merged in PR #116** (issue #52).
+
+**Updated 2026-12-08, re-read against `main` @ `705ff68`.** `src/env.ts` is the connector's one reader: the value is trimmed, and an empty value or an unsubstituted `${...}` placeholder counts as unset, with the per-variable validation policy written down in the file header. Two readers are deliberately outside it and are named there — `ZENDESK_OAUTH_CALLBACK_PORT` in `auth.ts`, read raw and strictly, and the console's own `configValue()` in `server.mjs`, which never reads the connector's account variables. `client.ts` routes its retry settings through `env()` too, so a typo in `ZENDESK_MAX_RETRIES` no longer falls back silently.
 
 **Confirmed.** Across `auth.ts`, `policy.ts`, `client.ts` and the console's `server.mjs`:
 
@@ -639,7 +649,9 @@ The console's server and frontend are separate packages with no shared module, s
 
 ### M11 — Low — `server.ts` concentrates 12 tool definitions in one large function
 
-**Disposition: open — deferred refactor.**
+**Disposition: merged in PR #119** (issue #55).
+
+**Updated 2026-12-08, re-read against `main` @ `705ff68`.** `src/server.ts` is 48 lines: the definitions live in nine `register*` modules under `src/tools/` (`directory`, `status`, `tickets`, `ticketMetadata`, `views`, `triggers`, `ticketAudits`, `ticketAttachments`, `macros`) with `register.ts` and `shared.ts` behind them, and `server.ts` calls each of them once. Every tool still passes the allowlist gate — the single `server.registerTool` call is `src/tools/register.ts:124`.
 
 **Confirmed.** `plugins/zendesk-connector/src/server.ts` is ~560 lines; `createZendeskServer` is a single ~450-line function containing 12 inline `allowedTools.has("...") && server.registerTool("...", { ... }, async () => { ... })` expressions, plus `buildTicketPayload` (`server.ts:488-510`) and the annotation helpers (`server.ts:460-474`).
 
@@ -1202,17 +1214,17 @@ are the revisions the review was run against.
 | S10 | Low | Security | No PKCE *(acknowledged in the docs)* | `oauth-setup.ts:463-475` | — | Closed by decision |
 | S11 | Low | Security | `zendesk_status` discloses the token-file path | `auth.ts:370-378` | #41 | **Merged** — PR #73 |
 | S12 | Info | Security | CI falls back to self-hosted runners if the guard var is deleted | `ci.yml` | #40 | **Merged** — PR #76 |
-| M1 | Med | Maint | The tool list is written out by hand in twelve files | `docs/`, `README.md` | #42 | Open — deferred refactor |
-| M2 | Med | Maint | `safeJson` triplicated; `errorMessage` + mode predicates duplicated | `auth.ts:631` etc. | #43 | Open — deferred refactor |
+| M1 | Med | Maint | The tool list is written out by hand in twelve files | `docs/`, `README.md` | #42 | **Merged** — PR #96 |
+| M2 | Med | Maint | `safeJson` triplicated; `errorMessage` + mode predicates duplicated | `auth.ts:631` etc. | #43 | **Merged** — PR #100 |
 | M3 | Med | Maint | `destructiveHint: false` hardcoded for all three write tools | `server.ts:467-474` | #44 | **Merged** — PR #74 |
 | M4 | Med | Maint | `tags: []` silently clears every tag on a ticket | `server.ts:199,501` | #45 | **Merged** — PR #74 |
 | M5 | Med | Maint | `npm run e2e:mock` never runs in CI | `ci.yml:43` | #46 | **Merged** — PR #76 |
-| M6 | Low | Maint | Unsound generic cast on unvalidated JSON | `client.ts:110` | #50 | Open — deferred refactor |
-| M7 | Low | Maint | Global `fetch` bypasses the injectable fetcher | `oauth-setup.ts:578` | #51 | Open — deferred refactor |
-| M8 | Low | Maint | 4 env-access styles, 4 validation policies | `auth.ts`, `policy.ts`, `client.ts` | #52 | Open — deferred refactor |
+| M6 | Low | Maint | Unsound generic cast on unvalidated JSON | `client.ts:110` | #50 | **Merged** — PR #89 |
+| M7 | Low | Maint | Global `fetch` bypasses the injectable fetcher | `oauth-setup.ts:578` | #51 | **Merged** — PR #102 |
+| M8 | Low | Maint | 4 env-access styles, 4 validation policies | `auth.ts`, `policy.ts`, `client.ts` | #52 | **Merged** — PR #116 |
 | M9 | Low | Maint | `.env.example` documents 8 of ~16 `ZENDESK_*` vars | `.env.example` | #53 | **Merged** — PR #78 |
 | M10 | Low | Maint | Console duplicates domain constants server↔frontend | `server.mjs:46` | #54 | **Merged** — PR #79 |
-| M11 | Low | Maint | `server.ts` concentrates 12 tool definitions in one function | `server.ts` | #55 | Open — deferred refactor |
+| M11 | Low | Maint | `server.ts` concentrates 12 tool definitions in one function | `server.ts` | #55 | **Merged** — PR #119 |
 | M12 | Med | Maint | The three write tools are never invoked by any test | `server.test.ts:147` | #47 | **Merged** — PR #71 |
 | M13 | Med | Maint | Version drift: `0.6.1` vs only `v0.6.0` tagged | `package.json` | #48 | **Closed by decision** — 0.6.1 never tagged or published; the tree moved to 0.7.0 as the next release |
 | M14 | Low | Maint | Audit gate hides a live moderate advisory | `@hono/node-server@2.1.1` | #49 | **Merged** — PR #76 |
@@ -1235,22 +1247,13 @@ are the revisions the review was run against.
 | **P2** | Med | Security | Field-name rule missed adjacent credential shapes | `auth.ts:680-684` @ `1111f74` | #31 | **Merged** — PR #71 |
 
 **Roll-up:** 4 High, 20 Medium, 19 Low, 1 Info = **44**.
-**Closed or fixed:** 36 findings, each merged in one of PR #29, #71, #73, #74, #75, #76, #77, #78, #79 and #80; S10 closed by decision; M13 closed by decision — 0.6.1 was never tagged or published and the tree moved to 0.7.0 as the next release. **Open: 6** — M1, M2, M6, M7, M8, M11 — each with a filed issue.
+**Closed or fixed:** 42 findings, each merged in one of PR #29, #71, #73, #74, #75, #76, #77, #78, #79, #80, #89, #96, #100, #102, #116 and #119; S10 closed by decision; M13 closed by decision — 0.6.1 was never tagged or published and the tree moved to 0.7.0 as the next release. **Open: 0.**
 
 ### What is still live on `main`
 
-The security and correctness findings of this review are all merged. 6 findings are still open, and each has a filed issue:
+Nothing in this review is open: all 44 findings are merged or closed by decision. The six deferred refactors this section last listed are merged as of 2026-12-08 — M1 (#42, PR #96), M2 (#43, PR #100), M6 (#50, PR #89), M7 (#51, PR #102), M8 (#52, PR #116) and M11 (#55, PR #119).
 
-| ID | Issue | What is left |
-|---|---|---|
-| M1 | #42 | The tool list is written out by hand in twelve files; this artifact names six of the tools, not the whole list. |
-| M2 | #43 | `safeJson`, `errorMessage` and the mode predicates are duplicated. |
-| M6 | #50 | The client casts an unvalidated response to the caller's type. |
-| M7 | #51 | The token exchange calls the global `fetch` instead of an injected one. |
-| M8 | #52 | Four ways to read an environment variable, four policies for an unknown value. |
-| M11 | #55 | `server.ts` holds the twelve tool definitions in one function. |
-
-Closed by decision since this index was written: **M13 (#48)** — 0.6.1 was
+One action remains, and it is the owner's rather than a finding: **M13 (#48)** — 0.6.1 was
 prepared in the tree but never tagged or published; the tree moved to 0.7.0 as
 the next release and the issue template moved with it. The tag and publish
 remain the owner's to make, now targeting `v0.7.0`, once the npm prerequisites
@@ -1266,7 +1269,7 @@ Recorded so the next reviewer does not repeat this work.
 
 **CI/CD.** OIDC-based npm publish rather than a long-lived token. Node 20/22/24 matrix. Production dependency audit. Docker build is multi-stage, runs as the non-root `node` user, and has a healthcheck (`Dockerfile:10-18`). The `npm-publish.yml` workflow correctly separates trusted publish events from pull-request runs.
 
-**Testing.** 171 tests pass with zero failures; typecheck is clean. The suite uses in-memory MCP transports and mock HTTP, never a live account. Policy enforcement, rate-limit backoff, redaction, pagination and the OAuth error paths all have coverage. The `rate-limit.test.mjs:368` assertion documents the deliberate rate-limiter scoping.
+**Testing.** 171 tests passed with zero failures at the reviewed revision; re-read on 2026-12-08, `npm run check` reports 387 tests with 0 failures and 4 skipped, and a clean typecheck. The suite uses in-memory MCP transports and mock HTTP, never a live account. Policy enforcement, rate-limit backoff, redaction, pagination and the OAuth error paths all have coverage. The `rate-limit.test.mjs:368` assertion documents the deliberate rate-limiter scoping.
 
 **Docs.** `docs/tool-contracts.md` is thorough and largely accurate — its error-envelope and redaction description matches the code. `README.md`'s Quickstart is copy-pasteable with the Node prerequisite stated and the Admin Center location and exact callback URL named. `doctor`'s messages consistently name a command or a variable to set.
 
@@ -1280,15 +1283,10 @@ Recorded so the next reviewer does not repeat this work.
 - **Node's exact `JSON.parse` error text (S8)** was probed on Node v26 only; the V8 message format may differ slightly on Node 20 (the connector's floor).
 - **The console's server-side tests were not run locally** — `apps/operations-console/node_modules` was absent. They **do** run in CI (`ci.yml:164`: `npm ci`, typecheck, build, `npm test`), so this is an environment limitation, not a project gap.
 - **No live Zendesk account was exercised.** U2's cross-entity behaviour is verified against Zendesk's published API documentation, not against a live search response.
-- **The maintainability sweep (section 4) is single-prior.** The reviewer subagent assigned to it over-ran and was cancelled; that section was completed by the primary reviewer under the same verification standard, but it is the only section without independent second-reviewer corroboration.
+- **The maintainability sweep (section 4) is single-prior.** The reviewer subagent assigned to it over-ran and was cancelled; that section was completed by the primary reviewer under the same verification standard, but it is the only section without independent second-reviewer corroboration. The parallel agent's four additional findings are recorded in §6 because each one was re-verified against source by the primary reviewer rather than taken on its word.
 - **Severity ratings are the reviewer's judgement**, informed by the exploitability reasoning recorded per finding. They are a starting point for triage, not a substitute for the owner's risk assessment.
 - **The PR #71 findings (P1, P2) were verified by execution, not by reading.** I built the artefact at both `1111f74` and `c46ef87` in a throwaway checkout and ran an adversarial probe against it. That checkout has been removed; the shared repo was never written to. The probe script (`s0-review-probe.mjs`) was a temporary artifact outside the repo, and it is the only surviving file from that review.
 - **P1 and P2 are recorded here as findings in their own right even though they were found in a review of a fix, not in the original audit.** They are not "new bugs" — they were latent in the original design (`details` carrying a raw body) and were only *exposed* by the shape summary's attempt to keep the `error` code. Reading them as regressions against `main` would be wrong: `main` was strictly worse.
-- **The DNS-rebinding exploit (S3) was not executed.** The finding rests on the confirmed absence of any `Host` or `Origin` check in `server.mjs`.
-- **Node's exact `JSON.parse` error text (S8)** was probed on Node v26 only; the V8 message format may differ on Node 20 (the connector's floor).
-- **The console's server-side tests were not run locally** — `apps/operations-console/node_modules` was absent. They **do** run in CI (`ci.yml:164`).
-- **No live Zendesk account was exercised.** U2's cross-entity behaviour is verified against Zendesk's published API documentation, not against a live search response.
-- **The maintainability sweep (§4) is single-prior.** The reviewer subagent assigned to it over-ran and was cancelled; that section was completed by the primary reviewer under the same verification standard. The parallel agent's four additional findings are recorded in §6 because I re-verified each one against source myself rather than on its word.
 
 ---
 
@@ -1297,7 +1295,7 @@ Recorded so the next reviewer does not repeat this work.
 **These have been filed** as GitHub issues `#30`–`#70`. The titles below are the original wording from this review; §8 maps each finding to its issue number.
 
 **Security**
-1. `fix: redact the token-exchange error body` *(already open as PR #29 — verify it is merged)*
+1. `fix: redact the token-exchange error body` *(merged as PR #29)*
 2. `fix: write the OAuth token file with the exclusive flag`
 3. `fix: validate the Host header in the operations console`
 4. `fix: scrub credential-shaped substrings inside strings in redact()`

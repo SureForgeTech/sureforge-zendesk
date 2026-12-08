@@ -28,7 +28,7 @@ OAuth scope. Scope strings below are split into three explicit classes:
 ## Module boundaries and shared patterns
 
 Each resource family becomes one module with one tool prefix, following the
-patterns the existing fourteen tools already establish:
+patterns the existing thirty-one tools already establish:
 
 - **One tool policy source.** `ALL_TOOLS` in
   [policy.ts](../plugins/zendesk-connector/src/policy.ts) remains the single
@@ -37,10 +37,12 @@ patterns the existing fourteen tools already establish:
   tables with `node scripts/generate-tool-tables.mjs --write` so the
   repository README, [tool-contracts.md](tool-contracts.md), the plugin
   README, and `.env.example` stay consistent.
-- **One server registration.** Tools are registered in `server.ts`. If a
-  module grows past a handful of tools, its handlers can move to a dedicated
-  file (for example `src/modules/triggers.ts`) that `server.ts` imports;
-  the policy lists and generated tables do not change shape either way.
+- **One server registration.** `server.ts` builds a registrar from
+  `src/tools/register.ts` and calls each module's `register*` function once.
+  The definitions live beside it, one module per resource family (for example
+  `src/tools/triggers.ts`). If a module grows past a handful of tools, its
+  handlers can move to their own file under `src/tools/`; the policy lists and
+  generated tables do not change shape either way.
 - **Naming.** Read tools are `zendesk_list_<resource>` (collections) and
   `zendesk_get_<resource>` (single records). Write tools are
   `zendesk_create_<resource>`, `zendesk_update_<resource>`, and
