@@ -257,7 +257,10 @@ test("falls back to the next page when the URL names no usable page", async () =
   // Every case is checked, and every case is reported: a loop that stopped
   // at the first failure would name one of them.
   const wrong: string[] = [];
-  for (const page of ["0", "-1", "1.5", "abc", ""]) {
+  for (const page of [
+    "0", "-1", "1.5", "abc", "", "1", "2", "1e2", "0x10", "4.0",
+    "%204", "9007199254740992", "5&page=6",
+  ]) {
     const { client } = contractClient((url) => {
       if (url.pathname.endsWith("/comments.json")) {
         return {
@@ -289,6 +292,30 @@ test("falls back to the next page when the URL names no usable page", async () =
     [],
     "every unusable page must fall back to the page after the one asked for (asked 2, so 3)",
   );
+});
+
+test("does not suggest a continuation beyond the highest safe comment page", async () => {
+  const { client } = contractClient((url) => {
+    if (url.pathname.endsWith("/comments.json")) {
+      return {
+        comments: [EXAMPLE_COMMENT],
+        next_page: "/api/v2/tickets/42/comments.json?page=9007199254740992",
+      };
+    }
+    return { ticket: EXAMPLE_TICKET, users: [], organizations: [] };
+  });
+  const session = await connectContracts(client);
+
+  try {
+    const payload = await contractPayload(session.client, "zendesk_get_ticket", {
+      ticketId: 42,
+      commentPage: Number.MAX_SAFE_INTEGER,
+    });
+    assert.equal(payload.commentsTruncated, true);
+    assert.equal(payload.commentsNextPageNumber, null);
+  } finally {
+    await session.close();
+  }
 });
 
 test("falls back to the next page when the URL cannot be read", async () => {

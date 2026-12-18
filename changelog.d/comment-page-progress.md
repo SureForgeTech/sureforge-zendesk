@@ -1,0 +1,1 @@
+- [Fixed] Ticket comment pagination advances past repeated or malformed continuation pages and only suggests pages the connector can request.
