@@ -354,14 +354,24 @@ function ticketUrl(client: ZendeskClient, id: number | string): string {
  * The page number a Zendesk `next_page` URL points at.
  *
  * The number is read out of the URL the account sent, so the continuation is
- * the page the account itself names. The arithmetic fallback covers an
- * account that sends a URL with no page in it.
+ * the page the account itself names. Only a safe forward page is usable. Fall back to the following page
+ * when the link is unusable, or return null if no safe page remains.
  */
-function nextPageNumber(nextPage: string, fallback: number): number {
+function nextPageNumber(nextPage: string, fallback: number): number | null {
+  if (!Number.isSafeInteger(fallback)) return null;
   try {
-    const page = new URL(nextPage, "https://zendesk.invalid").searchParams.get("page");
-    const parsed = Number(page);
-    if (page !== null && Number.isInteger(parsed) && parsed > 0) return parsed;
+    const url = new URL(nextPage, "https://zendesk.invalid");
+    const pages = url.searchParams.getAll("page");
+    if (pages.length !== 1) return fallback;
+    const pageParam = pages[0]!;
+
+    const match = pageParam.match(/^\d+$/);
+    if (!match) return fallback;
+
+    const parsed = Number(pageParam);
+    if (Number.isSafeInteger(parsed) && parsed >= fallback) {
+      return parsed;
+    }
   } catch {
     // A URL the parser refuses carries no page, so the fallback stands.
   }
