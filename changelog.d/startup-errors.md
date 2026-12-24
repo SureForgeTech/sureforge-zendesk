@@ -1,2 +1,2 @@
-- [Fixed] Starting the server with missing or invalid settings prints one line on stderr that names the setting, and exits 1, instead of printing a stack trace. A `ZENDESK_BASE_URL` that is not a URL is named as well.
+- [Fixed] Starting the server with missing or invalid settings prints one line on stderr that names the setting, and exits 1, instead of printing a stack trace. An address that is not a URL is explained as well.
 - [Fixed] The package includes the `NOTICE` file.

@@ -13,8 +13,10 @@ export function reportStartupFailure(
   writeError: (line: string) => void = (line) => void process.stderr.write(line),
 ): number {
   if (!(error instanceof ZendeskAuthError)) throw error;
+  // A message can quote a setting, and a setting can hold a line break.
+  const reason = error.message.replace(/\s*[\r\n]+\s*/g, " ");
   writeError(
-    `Zendesk connector could not start: ${error.message} Fix the setting, then run it with --doctor to check the whole setup.\n`,
+    `Zendesk connector could not start: ${reason} Fix the setting, then run it with --doctor to check the whole setup.\n`,
   );
   return 1;
 }

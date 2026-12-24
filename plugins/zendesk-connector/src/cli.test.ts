@@ -236,6 +236,11 @@ test("starting without usable settings prints one line and exits 1", async () =>
     [{}, /not configured\. Set ZENDESK_SUBDOMAIN or ZENDESK_BASE_URL\./],
     [{ ZENDESK_SUBDOMAIN: "example" }, /Set OAuth client credentials/],
     [{ ...account, ZENDESK_BASE_URL: "nonsense" }, /not a valid URL/],
+    [{ ...account, ZENDESK_SUBDOMAIN: "https://[" }, /or ZENDESK_SUBDOMAIN/],
+    [
+      { ...account, ZENDESK_ALLOWED_TOOLS: "zendesk_status\r\nother" },
+      /unsupported tools: zendesk_status other\./,
+    ],
     [{ ...account, ZENDESK_READ_ONLY: "maybe" }, /ZENDESK_READ_ONLY must be/],
   ];
   for (const [settings, reason] of cases) {

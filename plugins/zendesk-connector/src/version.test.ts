@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { PACKAGE_VERSION } from "./version.js";
 
 function readJson(url: URL): Record<string, unknown> {
@@ -28,8 +30,18 @@ test("keeps the Codex plugin manifest version in step with package.json", () => 
 });
 
 test("the package ships its licence and its notice", () => {
-  // npm adds the licence by itself, but not the notice.
-  const files = packageJson.files as string[];
-  assert.ok(files.includes("LICENSE"));
-  assert.ok(files.includes("NOTICE"));
+  // The packed list, because npm skips a file that is named but missing. The
+  // scripts are off: prepack would rebuild dist while the tests run from it.
+  const output = execFileSync(
+    "npm",
+    ["pack", "--dry-run", "--json", "--ignore-scripts"],
+    {
+      cwd: fileURLToPath(new URL("..", import.meta.url)),
+      encoding: "utf8",
+      shell: process.platform === "win32",
+    },
+  );
+  const paths = [...output.matchAll(/"path": "([^"]+)"/g)].map(([, path]) => path);
+  assert.ok(paths.includes("LICENSE"));
+  assert.ok(paths.includes("NOTICE"));
 });

@@ -641,7 +641,7 @@ function validateBaseUrl(value: string): string {
     url = new URL(value);
   } catch {
     throw new ZendeskAuthError(
-      "ZENDESK_BASE_URL is not a valid URL. Use the full address, for example https://your-subdomain.zendesk.com.",
+      "The Zendesk address in ZENDESK_BASE_URL or ZENDESK_SUBDOMAIN, or in the client file, is not a valid URL. Use the full address, for example https://your-subdomain.zendesk.com.",
     );
   }
   const isLocalhost =
