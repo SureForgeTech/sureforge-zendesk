@@ -1,0 +1,3 @@
+- [Fixed] Starting the server with missing or invalid settings prints one line on stderr that names the setting, and exits 1, instead of printing a stack trace. An address that is not a URL is explained as well.
+- [Fixed] The package includes the `NOTICE` file.
+- [Fixed] An OAuth client file that cannot be read is reported with the reason: it does not exist, this user has no permission to read it, or it is not valid JSON. Neither that error nor the one for the token file carries the parser's own text any more, which could quote part of a secret.

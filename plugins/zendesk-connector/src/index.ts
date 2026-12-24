@@ -16,6 +16,7 @@ import {
 } from "./health.js";
 import { isLogoutRequested, runLogout } from "./logout.js";
 import { createZendeskServer } from "./server.js";
+import { reportStartupFailure } from "./startup.js";
 import { installShutdownHandlers } from "./shutdown.js";
 import { PACKAGE_VERSION } from "./version.js";
 
@@ -66,20 +67,32 @@ if (isHelpRequested(argv)) {
 } else if (wantsLogout) {
   process.exitCode = await runLogout();
 } else {
-  const server = createZendeskServer();
+  const server = startServer();
 
-  installShutdownHandlers({
-    close: () => server.close(),
-    log: (event) => logServerShutdown(event),
-    exit: (code) => {
-      process.exitCode = code;
-      // Flush pending stderr writes before leaving the process.
-      process.stderr.write("", () => {
-        process.exit(code);
-      });
-    },
-  });
+  if (server) {
+    installShutdownHandlers({
+      close: () => server.close(),
+      log: (event) => logServerShutdown(event),
+      exit: (code) => {
+        process.exitCode = code;
+        // Flush pending stderr writes before leaving the process.
+        process.stderr.write("", () => {
+          process.exit(code);
+        });
+      },
+    });
 
-  logServerStart();
-  await server.connect(new StdioServerTransport());
+    logServerStart();
+    await server.connect(new StdioServerTransport());
+  }
+}
+
+/** Creates the server, or reports why the settings do not allow one. */
+function startServer(): ReturnType<typeof createZendeskServer> | undefined {
+  try {
+    return createZendeskServer();
+  } catch (error) {
+    process.exitCode = reportStartupFailure(error);
+    return undefined;
+  }
 }
