@@ -143,8 +143,9 @@ export class ZendeskClient {
             }
           }
           // The status of a redirect is the answer, so a body that stalls or
-          // breaks must not replace it.
+          // breaks must not replace it. Dropping it frees the connection.
           if (isRedirectedWrite(method, response)) {
+            void response.body?.cancel().catch(() => undefined);
             return { response, text: "" };
           }
           return { response, text: await response.text() };

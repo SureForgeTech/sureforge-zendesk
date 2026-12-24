@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -260,7 +261,9 @@ test("a write says nothing was sent only when no connection was made", { timeout
 
   // The write arrived, and its answer points at an address that refuses. The
   // body never comes, and the status is reported all the same.
+  let released: Promise<unknown> | undefined;
   const zendesk = await startZendesk(ctx, (_request, response) => {
+    released = once(response, "close");
     response.writeHead(303, { location: `${closedUrl}/elsewhere` });
     response.flushHeaders();
   });
@@ -268,6 +271,8 @@ test("a write says nothing was sent only when no connection was made", { timeout
     clientFor(zendesk.baseUrl).request("/tickets.json", write),
     /HTTP 303 See Other\. The change may still have been made/,
   );
+  assert.ok(released);
+  await released;
   assert.deepEqual(zendesk.requests, ["POST /api/v2/tickets.json"]);
 });
 
