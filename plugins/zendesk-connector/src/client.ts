@@ -1,5 +1,6 @@
 import { readIntegerEnv } from "./env.js";
 import { ZendeskOAuth, getConfig, type ZendeskConfig } from "./auth.js";
+import { errorMessage } from "./errors.js";
 import { safeJson } from "./json.js";
 import { isCollectionEnvelope, isObjectEnvelope } from "./responseSchemas.js";
 import {
@@ -11,6 +12,9 @@ import { PACKAGE_VERSION } from "./version.js";
 
 const DEFAULT_MAX_RETRIES = 2;
 const DEFAULT_MAX_RETRY_DELAY_MS = 10_000;
+
+const WRITE_MAY_HAVE_HAPPENED =
+  "The change may still have been made, and the connector did not send it again. Check in Zendesk before you repeat it.";
 
 /** Fixed message for a successful response whose body fails envelope validation. */
 export const INVALID_ENVELOPE_MESSAGE =
@@ -186,12 +190,17 @@ export class ZendeskClient {
     try {
       return await withTimeLimit(this.requestTimeoutMs, attempt);
     } catch (error) {
-      if (!(error instanceof TimeLimitError)) throw error;
+      if (!(error instanceof TimeLimitError)) {
+        if (method === "GET") throw error;
+        throw new ZendeskError(
+          `Zendesk API request failed before a complete response arrived: ${errorMessage(error)}. ${WRITE_MAY_HAVE_HAPPENED}`,
+        );
+      }
       throw new ZendeskError(
         `Zendesk API request timed out: no complete response within ${this.requestTimeoutMs} ms. ` +
           (method === "GET"
             ? "Nothing was changed. Try again, or raise ZENDESK_REQUEST_TIMEOUT_MS."
-            : "The change may still have been made, and the connector did not send it again. Check in Zendesk before you repeat it."),
+            : WRITE_MAY_HAVE_HAPPENED),
       );
     }
   }

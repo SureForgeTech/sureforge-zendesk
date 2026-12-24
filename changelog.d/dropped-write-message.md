@@ -1,0 +1,1 @@
+- [Fixed] A write whose connection drops before a complete response arrives now says that the change may still have been made and was not sent again, as a timed-out write already does.
