@@ -1,7 +1,12 @@
-import { env } from "./env.js";
+import { readIntegerEnv } from "./env.js";
 import { ZendeskOAuth, getConfig, type ZendeskConfig } from "./auth.js";
 import { safeJson } from "./json.js";
 import { isCollectionEnvelope, isObjectEnvelope } from "./responseSchemas.js";
+import {
+  TimeLimitError,
+  requestTimeoutMs as readRequestTimeoutMs,
+  withTimeLimit,
+} from "./timeLimit.js";
 import { PACKAGE_VERSION } from "./version.js";
 
 const DEFAULT_MAX_RETRIES = 2;
@@ -64,9 +69,10 @@ export class ZendeskClient {
       0,
       60_000,
     ),
+    private readonly requestTimeoutMs = readRequestTimeoutMs(),
   ) {
     this.config = config;
-    this.auth = new ZendeskOAuth(config, fetcher);
+    this.auth = new ZendeskOAuth(config, fetcher, requestTimeoutMs);
   }
 
   get baseUrl(): string {
@@ -84,36 +90,53 @@ export class ZendeskClient {
 
     const serializedBody =
       options.body === undefined ? undefined : JSON.stringify(options.body);
+    const method = options.method ?? "GET";
     let refreshed = false;
     let retries = 0;
 
     while (true) {
-      const response = await this.fetcher(url, {
-        method: options.method ?? "GET",
-        headers: {
-          Authorization: `Bearer ${await this.auth.getAccessToken(refreshed)}`,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "User-Agent": `abd-enterprises-zendesk-mcp/${PACKAGE_VERSION}`,
+      // The token comes first, outside the time limit of this request: it has
+      // a limit of its own, and its failure means this request was not sent.
+      const accessToken = await this.auth.getAccessToken(refreshed);
+      const { response, text, retryAfterMs } = await this.withRequestLimit(
+        method,
+        async (signal) => {
+          const response = await this.fetcher(url, {
+            method,
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              "User-Agent": `abd-enterprises-zendesk-mcp/${PACKAGE_VERSION}`,
+            },
+            body: serializedBody,
+            signal,
+          });
+          // A 401 or a 429 is a refusal, so sending the request again is safe
+          // for a write too. Its body is not needed.
+          if (response.status === 401 && this.auth.canRefresh() && !refreshed) {
+            return { response, text: "", retryAfterMs: 0 };
+          }
+          if (response.status === 429 && retries < this.maxRetries) {
+            const retryAfterMs = getRetryDelayMs(response);
+            if (retryAfterMs <= this.maxRetryDelayMs) {
+              return { response, text: "", retryAfterMs };
+            }
+          }
+          return { response, text: await response.text() };
         },
-        body: serializedBody,
-      });
+      );
 
-      if (response.status === 401 && this.auth.canRefresh() && !refreshed) {
-        refreshed = true;
+      if (retryAfterMs !== undefined) {
+        if (response.status === 401) {
+          refreshed = true;
+        } else {
+          retries += 1;
+          await this.sleep(retryAfterMs);
+        }
         continue;
       }
 
-      if (response.status === 429 && retries < this.maxRetries) {
-        const retryDelay = getRetryDelayMs(response);
-        if (retryDelay <= this.maxRetryDelayMs) {
-          retries += 1;
-          await this.sleep(retryDelay);
-          continue;
-        }
-      }
-
-      const text = await response.text();
       const payload = text ? safeJson(text) : undefined;
       if (!response.ok) {
         throw new ZendeskError(
@@ -148,6 +171,30 @@ export class ZendeskClient {
       return payload as T;
     }
   }
+
+  /**
+   * Runs one attempt under the time limit.
+   *
+   * An attempt that runs out of time is never repeated here. Zendesk may have
+   * carried out a write whose answer did not arrive, and a second create or
+   * comment would be a duplicate, so the error says to look first.
+   */
+  private async withRequestLimit<T>(
+    method: string,
+    attempt: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await withTimeLimit(this.requestTimeoutMs, attempt);
+    } catch (error) {
+      if (!(error instanceof TimeLimitError)) throw error;
+      throw new ZendeskError(
+        `Zendesk API request timed out: no complete response within ${this.requestTimeoutMs} ms. ` +
+          (method === "GET"
+            ? "Nothing was changed. Try again, or raise ZENDESK_REQUEST_TIMEOUT_MS."
+            : "The change may still have been made, and the connector did not send it again. Check in Zendesk before you repeat it."),
+      );
+    }
+  }
 }
 
 function getRetryDelayMs(response: Response): number {
@@ -166,33 +213,6 @@ function getRetryAfterSeconds(response: Response): number {
 
   const reset = Number(response.headers.get("ratelimit-reset"));
   return Number.isFinite(reset) ? Math.max(0, reset) : 1;
-}
-
-/**
- * Reads a retry limit from the environment.
- *
- * The value is read through the shared `env` helper, so the rules the
- * connector applies to every environment variable apply here too: the value
- * is trimmed, and an empty value or a literal `${...}` placeholder counts as
- * unset. An unset, empty, whitespace-only or placeholder value falls back to
- * the default rather than reaching the number parser.
- *
- * A value that is present is read as a JavaScript number, so `0x10` means 16
- * and `1e1` means 10. A value that is not an integer inside the allowed
- * range falls back to the default as well.
- */
-function readIntegerEnv(
-  name: string,
-  fallback: number,
-  minimum: number,
-  maximum: number,
-): number {
-  const raw = env(name);
-  if (raw === undefined) return fallback;
-  const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed >= minimum && parsed <= maximum
-    ? parsed
-    : fallback;
 }
 
 function delay(milliseconds: number): Promise<void> {

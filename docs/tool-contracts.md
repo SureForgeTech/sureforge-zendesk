@@ -392,6 +392,17 @@ Errors that map from the client layer:
   times (default 2), waiting no longer than `ZENDESK_MAX_RETRY_DELAY_MS`
   (default 10000) per attempt. A longer advertised wait is returned as an
   error instead of being slept out.
+- Each request to Zendesk, its answer included, may take
+  `ZENDESK_REQUEST_TIMEOUT_MS` (default 30000). The limit covers one attempt,
+  so a tool call that makes several requests, or waits out a `429`, can take
+  longer. A request that runs out of time fails with `Zendesk API request
+  timed out: ...` and no `status`, and the connector does not send it again.
+  When it was a create, an update or a comment, Zendesk may still have carried
+  it out: look at the ticket, or search for it, before repeating the call.
+- A timed-out token request fails with `Zendesk OAuth sign-in timed out: ...`,
+  and the tool's own request was not carried out. In `authorization_code` mode
+  Zendesk may already have replaced the refresh token; if the next call is
+  refused, run `npm run oauth:setup` again.
 - A failure obtaining or refreshing an access token surfaces as an auth error
   with the same `error` / `status` / `details` shape.
 - The `zendesk_update_ticket` no-fields rejection is a client-side error with
