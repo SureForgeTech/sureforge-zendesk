@@ -126,10 +126,13 @@ test("a write does not follow a redirect and names the address to check", async 
 });
 
 test("--logout does not follow a redirect when it revokes the token", async (ctx) => {
+  // The logout removes the token file, so its path is this test's own.
+  const directory = await mkdtemp(join(tmpdir(), "zendesk-redirect-"));
+  ctx.after(() => rm(directory, { recursive: true, force: true }));
   const { other, account } = await redirectingAccount(ctx, 307);
   const lines: string[] = [];
   const code = await runLogout({
-    config: configFor(account.url, { tokenFile: join(tmpdir(), "zendesk-absent-oauth.json") }),
+    config: configFor(account.url, { tokenFile: join(directory, "absent-oauth.json") }),
     sink: (line) => void lines.push(line),
     writeOut: (line) => void lines.push(line),
     writeError: (line) => void lines.push(line),
