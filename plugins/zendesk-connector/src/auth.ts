@@ -13,6 +13,11 @@ import { dirname, join, resolve } from "node:path";
 import { safeJson } from "./json.js";
 import { isOAuthMode, type OAuthMode } from "./oauthModes.js";
 import { env } from "./env.js";
+import {
+  TimeLimitError,
+  requestTimeoutMs as readRequestTimeoutMs,
+  withTimeLimit,
+} from "./timeLimit.js";
 
 // The shared environment reader lives in `env.ts`; it is re-exported here
 // because this module is where existing importers expect to find it.
@@ -316,6 +321,7 @@ export class ZendeskOAuth {
   constructor(
     readonly config: ZendeskConfig = getConfig(),
     private readonly fetcher: typeof fetch = globalThis.fetch,
+    private readonly requestTimeoutMs = readRequestTimeoutMs(),
   ) {}
 
   async getAccessToken(forceRefresh = false): Promise<string> {
@@ -426,15 +432,17 @@ export class ZendeskOAuth {
       body.refresh_token = this.token.refresh_token;
     }
 
-    const response = await this.fetcher(`${this.config.baseUrl}/oauth/tokens`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(body),
-    });
-    const text = await response.text();
+    const { response, text } = await requestToken(
+      this.fetcher,
+      this.config.baseUrl,
+      body,
+      this.requestTimeoutMs,
+      // Zendesk replaces the refresh token on use, so one whose answer was
+      // lost may no longer be valid.
+      this.config.mode === "authorization_code"
+        ? "Try again. If it is then refused, run npm run oauth:setup from the plugin directory."
+        : "Try again.",
+    );
     const payload = text ? safeJson(text) : undefined;
     if (!response.ok) {
       throw new ZendeskAuthError(
@@ -490,6 +498,38 @@ export class ZendeskOAuth {
       );
     }
     return token;
+  }
+}
+
+/**
+ * Sends one request to the OAuth token endpoint under the time limit. It is
+ * never repeated here: a code or a refresh token can be used only once.
+ */
+export async function requestToken(
+  fetcher: typeof fetch,
+  baseUrl: string,
+  body: Record<string, unknown>,
+  timeoutMs: number,
+  advice: string,
+): Promise<{ response: Response; text: string }> {
+  try {
+    return await withTimeLimit(timeoutMs, async (signal) => {
+      const response = await fetcher(`${baseUrl}/oauth/tokens`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(body),
+        signal,
+      });
+      return { response, text: await response.text() };
+    });
+  } catch (error) {
+    if (!(error instanceof TimeLimitError)) throw error;
+    throw new ZendeskAuthError(
+      `Zendesk OAuth sign-in timed out: no complete response within ${timeoutMs} ms. ${advice}`,
+    );
   }
 }
 

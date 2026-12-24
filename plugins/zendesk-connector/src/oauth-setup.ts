@@ -15,6 +15,7 @@ import {
   isValidCallbackPort,
   oauthClientFilePath,
   readOAuthClientFile,
+  requestToken,
   resolveBaseUrl,
   resolveCallbackPort,
   writeTokenFile,
@@ -26,6 +27,7 @@ import { env } from "./env.js";
 import { errorMessage } from "./errors.js";
 import { safeJson } from "./json.js";
 import { isOAuthMode } from "./oauthModes.js";
+import { requestTimeoutMs } from "./timeLimit.js";
 
 const CALLBACK_PATH = "/callback";
 const TIMEOUT_MS = 5 * 60 * 1000;
@@ -589,13 +591,10 @@ async function exchangeCode(
   code: string,
   fetchImpl: typeof fetch = globalThis.fetch,
 ): Promise<StoredToken> {
-  const response = await fetchImpl(`${config.baseUrl}/oauth/tokens`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({
+  const { response, text } = await requestToken(
+    fetchImpl,
+    config.baseUrl,
+    {
       grant_type: "authorization_code",
       code,
       client_id: config.clientId,
@@ -604,9 +603,10 @@ async function exchangeCode(
       scope: config.scope,
       expires_in: 3600,
       refresh_token_expires_in: 2592000,
-    }),
-  });
-  const text = await response.text();
+    },
+    requestTimeoutMs(),
+    "Run npm run oauth:setup again.",
+  );
   const payload = text ? safeJson(text) : undefined;
   if (!response.ok || !isTokenResponse(payload)) {
     // A rejected body can still carry a real token: a 200 that fails the

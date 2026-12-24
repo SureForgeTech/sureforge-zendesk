@@ -217,7 +217,7 @@ shows:
 }
 ```
 
-The manifest also forwards thirteen of the sixteen `ZENDESK_*` variables
+The manifest also forwards fourteen of the seventeen `ZENDESK_*` variables
 through its `env` block — the three it leaves out, the OAuth callback port,
 the shutdown timeout and the healthcheck shortcut, all have defaults. A
 manual configuration has to set the variables in the client's own

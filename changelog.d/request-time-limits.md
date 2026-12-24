@@ -1,0 +1,1 @@
+- [Added] Each request to Zendesk now has a time limit, 30 seconds by default and set with `ZENDESK_REQUEST_TIMEOUT_MS`. A create, update or comment that runs out of time is not sent again, and the error says that the change may still have been made.

@@ -25,8 +25,8 @@ The variables that carry secret material are `ZENDESK_OAUTH_CLIENT_ID`,
 and OAuth variables carry no secret: `ZENDESK_SUBDOMAIN`, `ZENDESK_BASE_URL`,
 `ZENDESK_OAUTH_MODE`, `ZENDESK_OAUTH_SCOPE`, `ZENDESK_OAUTH_CLIENT_FILE`, and
 `ZENDESK_OAUTH_TOKEN_FILE`. The rest are operational rather than credential
-settings: the callback port, the retry limits, the healthcheck flag, the tool
-allowlist and read-only flag, and the shutdown timeout. The root
+settings: the callback port, the retry limits, the request time limit, the healthcheck
+flag, the tool allowlist and read-only flag, and the shutdown timeout. The root
 [configuration table](../README.md#configuration) lists the deployment
 variables and their defaults.
 
@@ -51,7 +51,8 @@ unusable — value then means is decided per variable:
 | `ZENDESK_OAUTH_CLIENT_ID`, `ZENDESK_OAUTH_CLIENT_SECRET`, `ZENDESK_OAUTH_ACCESS_TOKEN` | `auth.ts` (`buildConfig`) | falls back to the client file (the access token has no file field) | a missing credential for the selected mode fails startup |
 | `ZENDESK_OAUTH_SCOPE` | `auth.ts` (`buildConfig`) | falls back to the client file, then to the built-in default scope | — |
 | `ZENDESK_OAUTH_CLIENT_FILE`, `ZENDESK_OAUTH_TOKEN_FILE` | `auth.ts` | client file: the default client-file path; token file: the client's `tokenFile` field, then the default token-file path | an explicitly set but unreadable client file fails startup |
-| `ZENDESK_MAX_RETRIES`, `ZENDESK_MAX_RETRY_DELAY_MS` | `client.ts` (`readIntegerEnv`) | the default (2 retries, 10000 ms) | a non-integer or out-of-range value silently uses the default |
+| `ZENDESK_MAX_RETRIES`, `ZENDESK_MAX_RETRY_DELAY_MS` | `client.ts` | the default (2 retries, 10000 ms) | a non-integer or out-of-range value silently uses the default |
+| `ZENDESK_REQUEST_TIMEOUT_MS` | `timeLimit.ts` | the default (30000 ms) | a non-integer or out-of-range value (below 1000 or above 300000) silently uses the default |
 | `ZENDESK_READ_ONLY` | `policy.ts` | read-only mode off | anything that is not `1`, `true`, `0` or `false` fails startup |
 | `ZENDESK_ALLOWED_TOOLS` | `policy.ts` | the full tool list (or the read tools in read-only mode) | a list containing only separators/empty entries, duplicates, unknown tools, or write tools in read-only mode fails startup |
 | `ZENDESK_HEALTHCHECK` | `health.ts` | the flag is off | any value other than `1` or case-insensitive `true` is ignored |

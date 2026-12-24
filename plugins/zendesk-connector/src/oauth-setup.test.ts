@@ -796,6 +796,23 @@ test("opens the authorization URL through the injected launcher", async () => {
   );
 });
 
+test("a token exchange that gets no answer ends at the time limit", { timeout: 20_000 }, async () => {
+  const { result, requests } = await runExchange(
+    (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+    { ZENDESK_REQUEST_TIMEOUT_MS: "1000" },
+  );
+  assert.ok(result instanceof Error);
+  assert.match(
+    result.message,
+    /sign-in timed out: no complete response within 1000 ms\. Run npm run oauth:setup again\./,
+  );
+  // The code works once, so the exchange is not repeated.
+  assert.equal(requests.length, 1);
+});
+
 /**
  * Drives the browser-authorization flow as far as the token exchange and
  * returns the settled outcome together with everything the exchange was
@@ -808,7 +825,10 @@ test("opens the authorization URL through the injected launcher", async () => {
  * 404: the public network stays out of reach either way. The launcher is
  * injected, so nothing is ever opened.
  */
-async function runExchange(fetchImpl: typeof fetch): Promise<{
+async function runExchange(
+  fetchImpl: typeof fetch,
+  env: NodeJS.ProcessEnv = {},
+): Promise<{
   result: StoredToken | Error;
   out: string[];
   requests: string[];
@@ -816,7 +836,7 @@ async function runExchange(fetchImpl: typeof fetch): Promise<{
   redirectUri: string;
   exchangeUrl: string;
 }> {
-  const files = await sandbox();
+  const files = await sandbox(env);
   const port = await freePort();
   // The configured base URL is the loopback origin the callback server
   // already holds, so the exchange URL this flow builds is local too: a
