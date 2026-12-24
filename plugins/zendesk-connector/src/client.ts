@@ -1,8 +1,11 @@
 import { readIntegerEnv } from "./env.js";
 import {
+  CHECK_ZENDESK_ADDRESS,
   ZendeskAuthError,
   ZendeskOAuth,
+  dropBody,
   getConfig,
+  isRedirect,
   type ZendeskConfig,
 } from "./auth.js";
 import { errorMessage } from "./errors.js";
@@ -145,7 +148,7 @@ export class ZendeskClient {
           // The status of a redirect is the answer, so a body that stalls or
           // breaks must not replace it. Dropping it frees the connection.
           if (isRedirectedWrite(method, response)) {
-            void response.body?.cancel().catch(() => undefined);
+            dropBody(response);
             return { response, text: "" };
           }
           return { response, text: await response.text() };
@@ -166,7 +169,9 @@ export class ZendeskClient {
       if (!response.ok) {
         throw new ZendeskError(
           `Zendesk API request failed: HTTP ${response.status} ${response.statusText}` +
-            (isRedirectedWrite(method, response) ? `. ${WRITE_MAY_HAVE_HAPPENED}` : ""),
+            (isRedirectedWrite(method, response)
+              ? `. The connector does not follow a redirect. ${CHECK_ZENDESK_ADDRESS} ${WRITE_MAY_HAVE_HAPPENED}`
+              : ""),
           response.status,
           {
             response: payload ?? text,
@@ -265,7 +270,7 @@ function authorizationHeader(token: string, mode: ZendeskConfig["mode"]): string
 
 /** True for a write that was answered with a redirect, which is not followed. */
 function isRedirectedWrite(method: string, response: Response): boolean {
-  return method !== "GET" && response.status >= 300 && response.status < 400;
+  return method !== "GET" && isRedirect(response);
 }
 
 /** The system's code for a failed connection, which fetch keeps as the cause. */
