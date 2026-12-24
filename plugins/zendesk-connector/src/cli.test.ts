@@ -12,6 +12,7 @@ import {
   unknownFlags,
   usage,
 } from "./cli.js";
+import { reportStartupFailure } from "./startup.js";
 import { PACKAGE_VERSION } from "./version.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -222,6 +223,45 @@ test("an unknown flag is refused instead of starting the server", async () => {
   assert.match(result.stderr, /Unknown option: --nonsense/);
   // Nothing on stdout: the server never started, so it printed no start line.
   assert.equal(result.stdout, "");
+});
+
+test("starting without usable settings prints one line and exits 1", async () => {
+  // Each case is a setting the operator has to fix. The server used to die
+  // with a stack trace, and stdout belongs to the protocol.
+  const account = {
+    ZENDESK_SUBDOMAIN: "example",
+    ZENDESK_OAUTH_ACCESS_TOKEN: "invented-access-token",
+  };
+  const cases: Array<[NodeJS.ProcessEnv, RegExp]> = [
+    [{}, /not configured\. Set ZENDESK_SUBDOMAIN or ZENDESK_BASE_URL\./],
+    [{ ZENDESK_SUBDOMAIN: "example" }, /Set OAuth client credentials/],
+    [{ ...account, ZENDESK_BASE_URL: "nonsense" }, /not a valid URL/],
+    [{ ...account, ZENDESK_READ_ONLY: "maybe" }, /ZENDESK_READ_ONLY must be/],
+  ];
+  for (const [settings, reason] of cases) {
+    const result = await runCli([], {
+      ...withoutZendeskEnv(),
+      // The default client path: a missing file there means "not set up".
+      HOME: join(tmpdir(), "zendesk-mcp-cli-test"),
+      USERPROFILE: join(tmpdir(), "zendesk-mcp-cli-test"),
+      ...settings,
+    });
+    assert.equal(result.code, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /^Zendesk connector could not start: .+\n$/);
+    assert.match(result.stderr, reason);
+    assert.match(result.stderr, /--doctor/);
+  }
+});
+
+test("a defect during startup keeps its stack trace", () => {
+  const defect = new TypeError("invented defect");
+  const lines: string[] = [];
+  assert.throws(
+    () => reportStartupFailure(defect, (line) => lines.push(line)),
+    (error) => error === defect,
+  );
+  assert.deepEqual(lines, []);
 });
 
 test("--tools prints what the agent will receive", async () => {

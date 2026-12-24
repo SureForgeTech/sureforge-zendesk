@@ -26,3 +26,10 @@ test("keeps the Codex plugin manifest version in step with package.json", () => 
   );
   assert.equal(pluginJson.version, packageJson.version);
 });
+
+test("the package ships its licence and its notice", () => {
+  // npm adds the licence by itself, but not the notice.
+  const files = packageJson.files as string[];
+  assert.ok(files.includes("LICENSE"));
+  assert.ok(files.includes("NOTICE"));
+});

@@ -636,7 +636,14 @@ export async function writeTokenFile(
 }
 
 function validateBaseUrl(value: string): string {
-  const url = new URL(value);
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new ZendeskAuthError(
+      "ZENDESK_BASE_URL is not a valid URL. Use the full address, for example https://your-subdomain.zendesk.com.",
+    );
+  }
   const isLocalhost =
     url.hostname === "127.0.0.1" || url.hostname === "localhost";
   if (url.protocol !== "https:" && !(url.protocol === "http:" && isLocalhost)) {
