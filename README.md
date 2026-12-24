@@ -9,7 +9,9 @@ them and add comments. You need [Node.js 20 or newer](#requirements).
 
 **Status.** The latest release is `v0.6.0`. The `main` branch is work towards
 0.7.0, which is **not released**, although the package files already carry that
-number. This README describes `main`. There is no npm package and no public
+number. This README describes `main`, and **some of it does not work in
+v0.6.0**, including the read-only setting: see
+[If you run v0.6.0](#if-you-run-v060). There is no npm package and no public
 container image, so you install from source.
 
 **Limits**
@@ -79,7 +81,41 @@ signed in as. Remove `ZENDESK_READ_ONLY` when you want the write tools, or
 allow only some of them with `ZENDESK_ALLOWED_TOOLS`
 ([tool contracts](docs/tool-contracts.md)).
 
+> **Warning:** `v0.6.0` ignores `ZENDESK_READ_ONLY` without saying so, and
+> serves all three write tools. On that version, use the `ZENDESK_ALLOWED_TOOLS`
+> value in the next section instead.
+
 If something fails, see [Troubleshooting](#troubleshooting).
+
+### If you run v0.6.0
+
+The steps above build `main`. For the released version, follow
+[its own README](https://github.com/SureForgeTech/sureforge-zendesk/blob/v0.6.0/README.md).
+To leave only its seven read tools, set exactly this in the `env` block of your
+MCP client configuration:
+
+```json
+"env": {
+  "ZENDESK_ALLOWED_TOOLS": "zendesk_status,zendesk_search_tickets,zendesk_get_ticket,zendesk_list_brands,zendesk_list_groups,zendesk_list_users,zendesk_list_organizations"
+}
+```
+
+Its Codex plugin does not list `ZENDESK_ALLOWED_TOOLS` among the settings it
+passes on, so configure the server directly if you need that limit.
+
+These parts of this page also differ in v0.6.0:
+
+| On this page | In v0.6.0 |
+| --- | --- |
+| `npm run e2e:mock`, `npm run doctor`, `npm run healthcheck`, `npm run logout` | Do not exist. For the last two, run `node dist/index.js --healthcheck` or `--logout`. |
+| `--doctor`, `--tools`, `--version`, `--help`, and refusing an unknown flag | Not recognized: the server starts instead. |
+| `npm run oauth:setup` asks for missing values | It does not ask. Set the subdomain, client id and client secret first, in the environment or in `client.json`. |
+| 31 tools | 10 tools: the seven above and the three write tools. It refuses to start if `ZENDESK_ALLOWED_TOOLS` names any other. |
+| `--healthcheck` checks the tool settings | It does not, so it reports `ok` for an allowlist the server then refuses. |
+| `ticket_views:read` in the default scope | Not requested. |
+| `ZENDESK_REQUEST_TIMEOUT_MS` | Ignored: the connector sets no time limit of its own. |
+| A retry setting holding only spaces uses the default | It counts as `0`. |
+| The console needs five ids and two are optional | It needs all seven. |
 
 ## Service Operations console
 
@@ -177,7 +213,7 @@ ticket's first comment is public unless `public: false` is passed, because it
 is the ticket's description. Write tools are marked explicitly in their MCP
 annotations.
 
-**Coming in 0.7.0, which is not released yet.** Four behaviors differ from
+**Coming in 0.7.0, which is not released yet.** These behaviors differ from
 0.6.0 on `main`; each needs a consumer-side adjustment:
 
 - `zendesk_search_tickets` now labels every result with a `resultType`
@@ -198,6 +234,10 @@ annotations.
   gets a public one. The other way round as well: a call that passed
   `public: false` had the flag ignored and got the account's default, and now
   gets an internal first comment. Pass `public: false` to keep it internal.
+- A `ZENDESK_MAX_RETRIES` or `ZENDESK_MAX_RETRY_DELAY_MS` that holds only
+  spaces now means the default, 2 retries or 10000 milliseconds. It used to
+  count as `0`. Set `0` explicitly to keep that
+  (see [Configuration](#configuration)).
 
 Version 0.6.1 was prepared but never tagged or published. The
 [changelog](CHANGELOG.md) lists the other changes since 0.6.0.
