@@ -244,7 +244,7 @@ malformed content.
 
 ### Pattern 3: mount files into the container
 
-The published image reads the same two files from a mounted volume, as
+An image you build reads the same two files from a mounted volume. Build it as
 described in the root [container section](../README.md#container-image):
 
 ```sh
@@ -254,7 +254,7 @@ docker run --rm -i \
   -e ZENDESK_OAUTH_CLIENT_FILE=/secrets/client.json \
   -e ZENDESK_OAUTH_TOKEN_FILE=/secrets/oauth.json \
   -v "$HOME/.config/codex-zendesk:/secrets" \
-  ghcr.io/abd-enterprises/zendesk-mcp:<version>
+  zendesk-mcp
 ```
 
 Four constraints apply:
@@ -337,7 +337,7 @@ docker run --rm -i \
   -e ZENDESK_OAUTH_CLIENT_FILE=/secrets/client.json \
   -e ZENDESK_OAUTH_TOKEN_FILE=/run/zendesk/oauth.json \
   -v "$HOME/.config/codex-zendesk:/secrets:ro" \
-  ghcr.io/abd-enterprises/zendesk-mcp:<version> \
+  zendesk-mcp \
   -c 'set -e
       example-decrypt --input /secrets/oauth.json.enc --output /run/zendesk/oauth.json
       chmod 600 /run/zendesk/oauth.json
@@ -355,7 +355,7 @@ derived image that adds one. The `uid` and `gid` must match the user the image
 runs as; check them in the image rather than assuming them:
 
 ```sh
-docker run --rm --entrypoint id ghcr.io/abd-enterprises/zendesk-mcp:<version>
+docker run --rm --entrypoint id zendesk-mcp
 ```
 
 The image's working directory is `/app`, so `node dist/index.js` starts the
@@ -374,7 +374,7 @@ docker run --rm -i \
   -e ZENDESK_OAUTH_CLIENT_FILE=/secrets/client.json \
   -e ZENDESK_OAUTH_TOKEN_FILE=/run/zendesk/oauth.json \
   -v "$HOME/.config/codex-zendesk:/secrets:ro" \
-  ghcr.io/abd-enterprises/zendesk-mcp:<version>
+  zendesk-mcp
 ```
 
 The host-side step decrypts into `/host-ramdisk` before the container starts,
