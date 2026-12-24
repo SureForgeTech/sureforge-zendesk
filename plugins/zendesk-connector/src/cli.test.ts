@@ -296,6 +296,21 @@ test("a client file that cannot be read is reported with a reason and no secret"
   }
 });
 
+test("--logout does not show an access token that a request cannot carry", async () => {
+  const result = await runCli(["--logout"], {
+    ...withoutZendeskEnv(),
+    ZENDESK_OAUTH_CLIENT_FILE: undefined,
+    HOME: join(tmpdir(), "zendesk-mcp-cli-test"),
+    USERPROFILE: join(tmpdir(), "zendesk-mcp-cli-test"),
+    // Nothing listens here, and the token is refused before any request.
+    ZENDESK_BASE_URL: "http://127.0.0.1:1",
+    ZENDESK_OAUTH_ACCESS_TOKEN: "dummy-one\ndummy-two",
+  });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /ZENDESK_OAUTH_ACCESS_TOKEN holds an access token with a line break/);
+  assert.doesNotMatch(result.stdout + result.stderr, /dummy-one|dummy-two/);
+});
+
 test("a defect during startup keeps its stack trace", () => {
   const defect = new TypeError("invented defect");
   const lines: string[] = [];

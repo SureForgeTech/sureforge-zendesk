@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
+import { inspect } from "node:util";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { resetCaches } from "../server.mjs";
 import { startMockZendesk } from "./helpers/mock-zendesk.mjs";
@@ -210,6 +212,38 @@ test("reports a failed token request as unavailable", async () => {
   assert.equal(body.connected, false);
   assert.equal(body.error, "Zendesk OAuth failed (401 invalid_client)");
   assert.deepEqual(mock.state.viewRequests, []);
+});
+
+// Collects what the console logs while the dashboard is asked for once.
+async function overviewLog(t) {
+  const lines = [];
+  t.mock.method(console, "error", (...parts) => lines.push(inspect(parts)));
+  const { status, body } = await getJson(`${consoleServer.baseUrl}/api/overview`);
+  assert.equal(status, 503);
+  return { log: lines.join("\n"), body };
+}
+
+test("logs why the client file could not be read, without its content", async (t) => {
+  // The parser quotes the text next to the mistake: here, a dummy secret.
+  const file = await writeClientFile(directory, '{"clientSecret":dummy-secret}');
+  for (const [value, reason] of [
+    [file, "it is not valid JSON"],
+    [join(directory, "dummy-secret.json"), "it does not exist"],
+  ]) {
+    process.env.ZENDESK_OAUTH_CLIENT_FILE = value;
+    const { log } = await overviewLog(t);
+    assert.ok(log.includes(`ZENDESK_OAUTH_CLIENT_FILE`), log);
+    assert.ok(log.includes(reason), log);
+    assert.doesNotMatch(log, /dummy|clientSecret/);
+    t.mock.restoreAll();
+  }
+});
+
+test("does not log an access token that a request cannot carry", async (t) => {
+  mock.setTokenResponse(200, { access_token: "dummy-one\ndummy-two" });
+  const { log, body } = await overviewLog(t);
+  assert.match(log, /access token in the Zendesk OAuth response contains a line break/);
+  assert.doesNotMatch(log + JSON.stringify(body), /dummy/);
 });
 
 test("does not show the client file's bytes when the file is malformed", async () => {

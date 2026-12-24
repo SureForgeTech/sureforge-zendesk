@@ -1,5 +1,10 @@
 import { readIntegerEnv } from "./env.js";
-import { ZendeskOAuth, getConfig, type ZendeskConfig } from "./auth.js";
+import {
+  ZendeskAuthError,
+  ZendeskOAuth,
+  getConfig,
+  type ZendeskConfig,
+} from "./auth.js";
 import { errorMessage } from "./errors.js";
 import { safeJson } from "./json.js";
 import { isCollectionEnvelope, isObjectEnvelope } from "./responseSchemas.js";
@@ -15,6 +20,9 @@ const DEFAULT_MAX_RETRY_DELAY_MS = 10_000;
 
 const WRITE_MAY_HAVE_HAPPENED =
   "The change may still have been made, and the connector did not send it again. Check in Zendesk before you repeat it.";
+
+/** Failures to connect: the request itself was never sent. */
+const NOT_SENT_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
 
 /** Fixed message for a successful response whose body fails envelope validation. */
 export const INVALID_ENVELOPE_MESSAGE =
@@ -101,20 +109,27 @@ export class ZendeskClient {
     while (true) {
       // The token comes first, outside the time limit of this request: it has
       // a limit of its own, and its failure means this request was not sent.
-      const accessToken = await this.auth.getAccessToken(refreshed);
+      const authorization = authorizationHeader(
+        await this.auth.getAccessToken(refreshed),
+        this.config.mode,
+      );
       const { response, text, retryAfterMs } = await this.withRequestLimit(
         method,
         async (signal) => {
           const response = await this.fetcher(url, {
             method,
             headers: {
-              Authorization: `Bearer ${accessToken}`,
+              Authorization: authorization,
               "Content-Type": "application/json",
               Accept: "application/json",
               "User-Agent": `abd-enterprises-zendesk-mcp/${PACKAGE_VERSION}`,
             },
             body: serializedBody,
             signal,
+            // A redirect can answer a write that was carried out. Following
+            // it could end in a refused connection, which would then read as
+            // "nothing was sent".
+            redirect: method === "GET" ? "follow" : "manual",
           });
           // A 401 or a 429 is a refusal, so sending the request again is safe
           // for a write too. Its body is not needed.
@@ -126,6 +141,12 @@ export class ZendeskClient {
             if (retryAfterMs <= this.maxRetryDelayMs) {
               return { response, text: "", retryAfterMs };
             }
+          }
+          // The status of a redirect is the answer, so a body that stalls or
+          // breaks must not replace it. Dropping it frees the connection.
+          if (isRedirectedWrite(method, response)) {
+            void response.body?.cancel().catch(() => undefined);
+            return { response, text: "" };
           }
           return { response, text: await response.text() };
         },
@@ -144,7 +165,8 @@ export class ZendeskClient {
       const payload = text ? safeJson(text) : undefined;
       if (!response.ok) {
         throw new ZendeskError(
-          `Zendesk API request failed: HTTP ${response.status} ${response.statusText}`,
+          `Zendesk API request failed: HTTP ${response.status} ${response.statusText}` +
+            (isRedirectedWrite(method, response) ? `. ${WRITE_MAY_HAVE_HAPPENED}` : ""),
           response.status,
           {
             response: payload ?? text,
@@ -192,6 +214,12 @@ export class ZendeskClient {
     } catch (error) {
       if (!(error instanceof TimeLimitError)) {
         if (method === "GET") throw error;
+        const code = connectionErrorCode(error);
+        if (code !== undefined && NOT_SENT_CODES.has(code)) {
+          throw new ZendeskError(
+            `Zendesk API request failed: no connection could be made (${code}). The request was not sent, so nothing was changed. Check the network and the Zendesk address, then try again.`,
+          );
+        }
         throw new ZendeskError(
           `Zendesk API request failed before a complete response arrived: ${errorMessage(error)}. ${WRITE_MAY_HAVE_HAPPENED}`,
         );
@@ -204,6 +232,47 @@ export class ZendeskClient {
       );
     }
   }
+}
+
+/**
+ * The Authorization header for a token.
+ *
+ * The runtime refuses a header with a line break or another character that a
+ * header cannot hold, and its error quotes the whole value. The token is
+ * checked here first, so the error names the source and not the token.
+ */
+function authorizationHeader(token: string, mode: ZendeskConfig["mode"]): string {
+  // The runtime drops white space at the end of a header by itself.
+  const value = `Bearer ${token}`.replace(/[\t\n\r ]+$/, "");
+  if (/[^\t\x20-\x7e\x80-\xff]/.test(value)) {
+    const [source, fix] =
+      mode === "access_token"
+        ? ["ZENDESK_OAUTH_ACCESS_TOKEN", "Set it again as one line."]
+        : mode === "authorization_code"
+          ? [
+              "The stored OAuth token file",
+              "Run npm run oauth:setup from the plugin directory.",
+            ]
+          : ["The Zendesk OAuth response", "Try again."];
+    // The source comes first: the redaction of tool results would mask a
+    // setting's name that follows the word "token".
+    throw new ZendeskAuthError(
+      `${source} holds an access token with a line break or another character that a request cannot carry. ${fix}`,
+    );
+  }
+  return value;
+}
+
+/** True for a write that was answered with a redirect, which is not followed. */
+function isRedirectedWrite(method: string, response: Response): boolean {
+  return method !== "GET" && response.status >= 300 && response.status < 400;
+}
+
+/** The system's code for a failed connection, which fetch keeps as the cause. */
+function connectionErrorCode(error: unknown): string | undefined {
+  const cause = error instanceof Error ? error.cause : undefined;
+  const code = (cause as NodeJS.ErrnoException | undefined)?.code;
+  return typeof code === "string" ? code : undefined;
 }
 
 function getRetryDelayMs(response: Response): number {

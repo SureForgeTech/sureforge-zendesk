@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -190,6 +191,88 @@ test("a write whose connection drops says it may have happened", { timeout: 10_0
       return true;
     },
   );
+  assert.deepEqual(zendesk.requests, ["POST /api/v2/tickets.json"]);
+});
+
+test("an access token that a request cannot carry is not shown in a tool result", async (ctx) => {
+  const directory = await mkdtemp(join(tmpdir(), "zendesk-bad-token-"));
+  ctx.after(() => rm(directory, { recursive: true, force: true }));
+  const token = "dummy-one\ndummy-two";
+  const tokenFile = join(directory, "oauth.json");
+  await writeFile(tokenFile, JSON.stringify({ access_token: token }), { mode: 0o600 });
+  const zendesk = await startZendesk(ctx, (_request, response) => {
+    response.end(JSON.stringify({ access_token: token }));
+  });
+  const client = { clientId: "dummy-id", clientSecret: "dummy-secret" };
+  const cases: Array<[Partial<ZendeskConfig>, RegExp]> = [
+    [{ accessToken: token }, /ZENDESK_OAUTH_ACCESS_TOKEN holds an access token with a line break/],
+    [{ ...client, mode: "authorization_code", tokenFile }, /The stored OAuth token file holds an access token with/],
+    [{ ...client, mode: "client_credentials" }, /The Zendesk OAuth response holds an access token with/],
+  ];
+  for (const [overrides, reason] of cases) {
+    const server = createZendeskServer(clientFor(zendesk.baseUrl, overrides));
+    const caller = new Client({ name: "bad-token-test", version: "1.0.0" });
+    const [near, far] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(far), caller.connect(near)]);
+    ctx.after(() => caller.close());
+    for (const [name, args] of [
+      ["zendesk_get_ticket", { ticketId: 1 }],
+      ["zendesk_add_ticket_comment", { ticketId: 1, body: "Example" }],
+    ] as const) {
+      const result = await caller.callTool({ name, arguments: args });
+      const text = JSON.stringify(result.content);
+      assert.equal(result.isError, true, name);
+      assert.match(text, reason);
+      assert.doesNotMatch(text, /dummy-one|dummy-two/);
+    }
+  }
+  assert.ok(zendesk.requests.every((request) => request === "POST /oauth/tokens"));
+  // White space at the end was always dropped, and still is.
+  await clientFor(zendesk.baseUrl, { accessToken: "dummy-token\n" }).request("/tickets.json");
+});
+
+test("a write says nothing was sent only when no connection was made", { timeout: 10_000 }, async (ctx) => {
+  const write = { method: "POST", body: { ticket: {} } } as const;
+  // A real refused connection: the port was free a moment ago.
+  const closed = createServer();
+  await new Promise<void>((resolve) => closed.listen(0, "127.0.0.1", resolve));
+  const { port } = closed.address() as AddressInfo;
+  await new Promise((resolve) => closed.close(resolve));
+  const closedUrl = `http://127.0.0.1:${port}`;
+  await assert.rejects(clientFor(closedUrl).request("/tickets.json", write), {
+    name: "ZendeskError",
+    message:
+      "Zendesk API request failed: no connection could be made (ECONNREFUSED). " +
+      "The request was not sent, so nothing was changed. " +
+      "Check the network and the Zendesk address, then try again.",
+  });
+
+  const failWith = (code?: string) =>
+    new ZendeskClient(clientFor(closedUrl).config, async () => {
+      const cause = code ? Object.assign(new Error("invented"), { code }) : undefined;
+      throw new TypeError("fetch failed", { cause });
+    }).request("/tickets.json", write);
+  for (const code of ["ENOTFOUND", "EAI_AGAIN"]) {
+    await assert.rejects(failWith(code), /The request was not sent/, code);
+  }
+  for (const code of ["ECONNRESET", "ETIMEDOUT", "EPIPE", "UND_ERR_SOCKET", undefined]) {
+    await assert.rejects(failWith(code), /The change may still have been made/, code);
+  }
+
+  // The write arrived, and its answer points at an address that refuses. The
+  // body never comes, and the status is reported all the same.
+  let released: Promise<unknown> | undefined;
+  const zendesk = await startZendesk(ctx, (_request, response) => {
+    released = once(response, "close");
+    response.writeHead(303, { location: `${closedUrl}/elsewhere` });
+    response.flushHeaders();
+  });
+  await assert.rejects(
+    clientFor(zendesk.baseUrl).request("/tickets.json", write),
+    /HTTP 303 See Other\. The change may still have been made/,
+  );
+  assert.ok(released);
+  await released;
   assert.deepEqual(zendesk.requests, ["POST /api/v2/tickets.json"]);
 });
 

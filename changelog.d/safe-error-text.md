@@ -1,0 +1,4 @@
+- [Security] An access token that contains a line break, or another character a request cannot carry, is reported without showing the token. The connector's tool results and `--logout` output, and the console's log, used to quote it.
+- [Security] The operations console logs a fixed reason when it cannot read the OAuth client file or an answer from the account. The parser's own text, which could quote part of a secret, is no longer logged.
+- [Fixed] A write that fails because no connection could be made now says that nothing was sent. Every other connection failure keeps the warning that the change may have been made.
+- [Changed] Writes no longer follow HTTP redirects, because a redirect can answer a write that was already carried out. Such a write fails with the redirect's status and the same warning.
