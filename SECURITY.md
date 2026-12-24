@@ -2,13 +2,14 @@
 
 ## Reporting a vulnerability
 
-Report security issues through GitHub's private vulnerability reporting for
-`SureForgeTech/sureforge-zendesk`. Do not open a public issue for suspected
+Report security issues through GitHub's private vulnerability reporting:
+[open a private report](https://github.com/SureForgeTech/sureforge-zendesk/security/advisories/new).
+Do not open a public issue for suspected
 credential exposure, authentication bypasses, or vulnerabilities that could
 modify or disclose Zendesk data.
 
 Include the affected version, reproduction steps, impact, and any suggested
-mitigation. ABD Enterprises will acknowledge a report after triage and will
+mitigation. SureForgeTech will acknowledge a report after triage and will
 coordinate disclosure when a fix is available.
 
 ## Credential handling
@@ -73,11 +74,7 @@ An incident here is one of the following:
 - A tampered dependency or release artifact.
 - Ticket data leaked through a log sink.
 
-Contact: report through GitHub's private vulnerability reporting for
-`SureForgeTech/sureforge-zendesk`, the channel named under "Reporting a
-vulnerability" above. Owner-defined placeholder contact:
-`security@example.invalid`, a reserved example address the owner replaces
-with a real monitored contact; this repository names no person or address.
+Contact: use the private report named under "Reporting a vulnerability" above.
 
 Response steps, in order:
 

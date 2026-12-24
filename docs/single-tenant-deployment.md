@@ -44,7 +44,7 @@ Two absences are part of the model:
 Each process has a fixed place in the deployment:
 
 - The connector runs as a child process of the MCP client on the host, or as
-  the entrypoint of the published container image with stdin attached. It
+  the entrypoint of a container image you build with stdin attached. It
   serves no port and is never placed behind a proxy. Outbound HTTPS to the
   account's Zendesk API host is the only network requirement — for example
   `https://example-subdomain.zendesk.com`.
@@ -214,10 +214,9 @@ the owner-only modes to restore, and the recovery order are in the
 
 ### Upgrade
 
-The container image is version-tagged with no `latest`, so an upgrade is an
-explicit tag change and nothing moves on its own; record the running tag
-and digest before changing them, because the previous tag and digest are
-what a rollback needs. One instance serves one account, so an upgrade
+You build the server, or its container image, from source, so nothing moves
+on its own. Record the running commit, and the image tag if you use one,
+before changing them: a rollback needs them. One instance serves one account, so an upgrade
 changes only the software — the client file, the token file, and the
 environment configuration carry over unchanged unless the new version
 documents a configuration change. The console is a separate application and
@@ -227,8 +226,7 @@ Commands for the image, a local install, and the console are in the
 
 ### Rollback
 
-A rollback pins the previous image tag (or npm version) using the tag and
-digest recorded before the upgrade, and restores any configuration the
+A rollback returns to the commit or image recorded before the upgrade, and restores any configuration the
 upgrade changed along with the artifact. It restores the software, not a
 different deployment: the same account, the same client, and the same
 owner-only files remain. A rollback or a redeploy does not invalidate a

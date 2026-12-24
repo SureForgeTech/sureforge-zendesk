@@ -1,7 +1,7 @@
-# Zendesk MCP
+# SureForge Zendesk connector
 
-OAuth-only MCP server and Codex plugin for Zendesk Support, maintained by ABD
-Enterprises. See the public
+OAuth-only MCP server and Codex plugin for Zendesk Support, maintained by
+SureForgeTech. See the public
 [repository README](https://github.com/SureForgeTech/sureforge-zendesk#readme) for
 installation, configuration, security, and contribution guidance.
 
@@ -101,12 +101,9 @@ The doctor diagnoses a setup without contacting Zendesk. Run it with:
 npm run doctor
 ```
 
-or directly with `node dist/index.js --doctor`. The `npm run` form is for a
-git checkout: it rebuilds first, so it needs the dev dependencies that
-`npm ci` installs. An installed package ships only `dist` (no sources or
-`tsconfig`), so there the direct form is the only one —
-`zendesk-mcp --doctor` when the package's `bin` entry is on your `PATH`.
-It performs the [healthcheck](#healthcheck-and-shutdown) validation and adds
+or, on a build you already have, with `node dist/index.js --doctor`. The
+`npm run` form rebuilds first, so it needs the dev dependencies that `npm ci`
+installs. It performs the [healthcheck](#healthcheck-and-shutdown) validation and adds
 the checks that matter before the first request:
 
 - The setup callback port (`ZENDESK_OAUTH_CALLBACK_PORT`, default 3219) parses
@@ -190,7 +187,7 @@ stderr, without credential material.
 ## Build
 
 ```sh
-npm install
+npm ci
 npm run build
 ```
 
@@ -211,7 +208,7 @@ shows:
   "mcpServers": {
     "zendesk": {
       "command": "node",
-      "args": ["/absolute/path/to/zendesk-mcp/plugins/zendesk-connector/dist/index.js"]
+      "args": ["/absolute/path/to/sureforge-zendesk/plugins/zendesk-connector/dist/index.js"]
     }
   }
 }
@@ -226,6 +223,8 @@ to substitute; a placeholder the host leaves unsubstituted is read as an
 unset variable, not as a literal value.
 
 ### Container
+
+From the repository root:
 
 ```sh
 docker build -t zendesk-mcp ./plugins/zendesk-connector

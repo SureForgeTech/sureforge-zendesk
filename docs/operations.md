@@ -443,14 +443,13 @@ anything.
 
 ### Container image
 
-Every released version publishes a version-tagged image and no `latest` tag,
-so the upgrade is an explicit tag change in the configuration that starts the
-container. The image reference pattern and the pull command are in the
-[container image section](../README.md#container-image) of the root README.
+No image is published for this repository; build one from the version you want
+to run, as in the [container image section](../README.md#container-image) of
+the root README.
 
-1. Record the tag and the digest of the image that is running now; the
-   [publish checklist](release-checklist.md#publish) shows the command that
-   prints a digest. The previous tag and digest are what a rollback needs.
+1. Give each build its own tag, for example
+   `docker build -t zendesk-mcp:<commit> plugins/zendesk-connector`, and keep
+   the image that is running now. A rollback needs it.
 2. Change the tag in the run configuration and restart the container with
    the new image.
 3. Verify the container and the account separately: the image health check
@@ -472,21 +471,14 @@ npm ci
 npm run build
 ```
 
-To install a published version instead:
-
-```sh
-npm install -g @abd-enterprises/zendesk-mcp@<version>
-```
-
-The package installs the `zendesk-mcp` command, which the MCP client can
-start in place of the `node` command that runs the built server.
+Nothing is published on npm, so a source checkout is the only local install.
 
 The console is not part of the container image. It is a separate application,
 so it is upgraded in its own directory:
 
 ```sh
 cd apps/operations-console
-npm install
+npm ci
 npm run build
 ```
 
@@ -517,8 +509,8 @@ the tag or pins the previous version rather than re-running the release.
 
 1. Stop new traffic: remove the instance from the proxy's upstream
    rotation, or stop the console process.
-2. Restore the previous artifact and configuration: pin the previous image
-   tag or npm version, and put back the configuration that shipped with it.
+2. Restore the previous artifact and configuration: go back to the previous
+   image or commit, and put back the configuration that shipped with it.
    Configuration introduced by the upgrade — new environment variables,
    changed console identifiers — belongs to the rollback, not only the
    artifact.

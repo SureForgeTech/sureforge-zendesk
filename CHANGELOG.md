@@ -116,6 +116,9 @@
 
 ## 0.7.0
 
+**Not released.** Prepared on `main`, but not tagged or published. The latest
+release is 0.6.0.
+
 - **Breaking:** `zendesk_search_tickets` now labels every result with a
   `resultType` field (`ticket`, `user`, `group` or `organization`), and only a
   ticket result carries an `agent_url`. A non-ticket result no longer gets a
@@ -155,10 +158,11 @@
   browser a message the console wrote itself.
 - Release note: 0.6.1 was prepared in the tree but never tagged or published —
   no `v0.6.1` tag exists and neither the container registry nor npm has a 0.6.1
-  artifact. 0.7.0 is the next release; its tag is the first one expected to run
-  the automated npm publish.
+  artifact. 0.7.0 is planned as the next release, and nothing is on npm yet.
 
 ## 0.6.1
+
+**Not released.** Prepared, but never tagged or published.
 
 - Add a reusable OIDC trusted-publishing workflow
   (`.github/workflows/npm-publish.yml`) that publishes the connector to npm

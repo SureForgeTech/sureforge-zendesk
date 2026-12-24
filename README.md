@@ -1,68 +1,121 @@
-# Zendesk MCP
+# SureForge Zendesk
 
-An OAuth-only Model Context Protocol server for Zendesk Support, maintained by
-[SureForgeTech](https://github.com/SureForgeTech).
+An MCP server that lets an AI assistant, such as Codex, work with your Zendesk
+Support tickets. It runs on your own machine and signs in with OAuth.
 
-Zendesk MCP gives MCP-compatible clients a constrained set of tools to search,
-read, create, and update support tickets. It does not accept Zendesk API-token
-credentials or username/password authentication.
+It is for support and engineering teams who already use an MCP client and want
+it to search and read tickets, and, if you allow it, create tickets, update
+them and add comments. You need [Node.js 20 or newer](#requirements).
+
+**Status.** The latest release is `v0.6.0`. The `main` branch is work towards
+0.7.0, which is **not released**, although the package files already carry that
+number. This README describes `main`, and **some of it does not work in
+v0.6.0**, including the read-only setting: see
+[If you run v0.6.0](#if-you-run-v060). There is no npm package and no public
+container image, so you install from source.
+
+**Limits**
+
+- One Zendesk account per running server.
+- No tool deletes anything. The write tools cannot reassign a ticket, change
+  its requester or set custom fields, and attachments are listed but not
+  downloaded.
+- Zendesk's own API-token and password sign-in are not supported.
+- The automated tests use a mock Zendesk. Try the write tools in a Zendesk
+  sandbox before you use them on a production account.
 
 ## Quickstart
 
-The shortest path from a clean machine to a running server (requires
-[Node.js 20 or newer](#requirements)):
+### 1. Build it and see it work
+
+You need no Zendesk account for this step:
 
 ```sh
 git clone https://github.com/SureForgeTech/sureforge-zendesk.git
 cd sureforge-zendesk/plugins/zendesk-connector
 npm ci
 npm run build
+npm run e2e:mock
 ```
 
-Then, once per account (details in
-[Configure Zendesk OAuth](#configure-zendesk-oauth)): create a confidential
-OAuth client in Zendesk Admin Center with the callback URL
-`http://127.0.0.1:3219/callback`, set `ZENDESK_SUBDOMAIN`,
-`ZENDESK_OAUTH_CLIENT_ID`, and `ZENDESK_OAUTH_CLIENT_SECRET` (or store them in
-`~/.config/codex-zendesk/client.json`, restricted to your user with
-`chmod 600`), and run:
+The last command starts the built server, calls its read tools against a mock
+Zendesk on your machine, and should report no failures.
+
+### 2. Connect your account
+
+In Zendesk Admin Center, create a confidential OAuth client with the callback
+URL `http://127.0.0.1:3219/callback` (details in
+[Configure Zendesk OAuth](#configure-zendesk-oauth)). Then run:
 
 ```sh
 npm run oauth:setup
 ```
 
-If a value is missing, the setup asks for it in a terminal — without one it
-prints what is missing and exits 1 — and can store the answers in the same
-owner-only `~/.config/codex-zendesk/client.json`, so exporting the variables
-first is optional.
-
-After configuring the OAuth client, or any time something is not working, run
-the doctor preflight:
+It asks for the subdomain, the client id and the client secret, offers to save
+them in a file only you can read, and opens the browser to authorize. Check
+the result, without contacting Zendesk, with:
 
 ```sh
 npm run doctor
 ```
 
-It checks the configuration, the tool policy, the setup callback port, and the
-stored token; each failing check prints one actionable line (details in
-[Doctor preflight](#doctor-preflight)).
+### 3. Ask for something
 
-Point your MCP client at the built server as in
-[Configure another MCP client](#configure-another-mcp-client), then verify the
-configuration without starting the server:
+Add the server to your MCP client, with the write tools off to begin with:
 
-```sh
-node dist/index.js --healthcheck
+```json
+{
+  "mcpServers": {
+    "zendesk": {
+      "command": "node",
+      "args": ["/absolute/path/to/sureforge-zendesk/plugins/zendesk-connector/dist/index.js"],
+      "env": { "ZENDESK_READ_ONLY": "1" }
+    }
+  }
+}
 ```
 
-A healthy result means the configuration is present and well-formed — the
-first `zendesk_status` tool call is the real readiness check.
+Restart the client and ask it to "check the Zendesk connection, then find
+open high-priority tickets". The first answer names the Zendesk user you are
+signed in as. Remove `ZENDESK_READ_ONLY` when you want the write tools, or
+allow only some of them with `ZENDESK_ALLOWED_TOOLS`
+([tool contracts](docs/tool-contracts.md)).
 
-If anything fails, [Troubleshooting](#troubleshooting) maps the common errors
-to their fixes. Before enabling the write tools against a production account,
-consider starting with `ZENDESK_READ_ONLY=1`, or narrow the session further
-with `ZENDESK_ALLOWED_TOOLS`, as described in the
-[tool contracts](docs/tool-contracts.md).
+> **Warning:** `v0.6.0` ignores `ZENDESK_READ_ONLY` without saying so, and
+> serves all three write tools. On that version, use the `ZENDESK_ALLOWED_TOOLS`
+> value in the next section instead.
+
+If something fails, see [Troubleshooting](#troubleshooting).
+
+### If you run v0.6.0
+
+The steps above build `main`. For the released version, follow
+[its own README](https://github.com/SureForgeTech/sureforge-zendesk/blob/v0.6.0/README.md).
+To leave only its seven read tools, set exactly this in the `env` block of your
+MCP client configuration:
+
+```json
+"env": {
+  "ZENDESK_ALLOWED_TOOLS": "zendesk_status,zendesk_search_tickets,zendesk_get_ticket,zendesk_list_brands,zendesk_list_groups,zendesk_list_users,zendesk_list_organizations"
+}
+```
+
+Its Codex plugin does not list `ZENDESK_ALLOWED_TOOLS` among the settings it
+passes on, so configure the server directly if you need that limit.
+
+These parts of this page also differ in v0.6.0:
+
+| On this page | In v0.6.0 |
+| --- | --- |
+| `npm run e2e:mock`, `npm run doctor`, `npm run healthcheck`, `npm run logout` | Do not exist. For the last two, run `node dist/index.js --healthcheck` or `--logout`. |
+| `--doctor`, `--tools`, `--version`, `--help`, and refusing an unknown flag | Not recognized: the server starts instead. |
+| `npm run oauth:setup` asks for missing values | It does not ask. Set the subdomain, client id and client secret first, in the environment or in `client.json`. |
+| 31 tools | 10 tools: the seven above and the three write tools. It refuses to start if `ZENDESK_ALLOWED_TOOLS` names any other. |
+| `--healthcheck` checks the tool settings | It does not, so it reports `ok` for an allowlist the server then refuses. |
+| `ticket_views:read` in the default scope | Not requested. |
+| `ZENDESK_REQUEST_TIMEOUT_MS` | Ignored: the connector sets no time limit of its own. |
+| A retry setting holding only spaces uses the default | It counts as `0`. |
+| The console needs five ids and two are optional | It needs all seven. |
 
 ## Service Operations console
 
@@ -74,7 +127,7 @@ a reference application: no account data is stored in this repository.
 
 ```sh
 cd apps/operations-console
-npm install
+npm ci
 npm run dev
 ```
 
@@ -160,8 +213,8 @@ ticket's first comment is public unless `public: false` is passed, because it
 is the ticket's description. Write tools are marked explicitly in their MCP
 annotations.
 
-**Upgrading from 0.6.x to 0.7.0.** Four behaviors change what a call does;
-each needs a consumer-side adjustment:
+**Coming in 0.7.0, which is not released yet.** These behaviors differ from
+0.6.0 on `main`; each needs a consumer-side adjustment:
 
 - `zendesk_search_tickets` now labels every result with a `resultType`
   (`ticket`, `user`, `group` or `organization`), and only a ticket result
@@ -181,14 +234,13 @@ each needs a consumer-side adjustment:
   gets a public one. The other way round as well: a call that passed
   `public: false` had the flag ignored and got the account's default, and now
   gets an internal first comment. Pass `public: false` to keep it internal.
+- A `ZENDESK_MAX_RETRIES` or `ZENDESK_MAX_RETRY_DELAY_MS` that holds only
+  spaces now means the default, 2 retries or 10000 milliseconds. It used to
+  count as `0`. Set `0` explicitly to keep that
+  (see [Configuration](#configuration)).
 
-Version 0.6.1 was prepared in the tree but never tagged or published, so the
-registry and container repository have no 0.6.1 artifact; 0.7.0 is the first
-release after 0.6.0. Non-breaking improvements in 0.7.0: `zendesk_get_ticket`
-now actually returns the `commentUsers` it always promised, accepts a
-`commentPage` input for long threads, and reports the continuation
-(`commentsNextPage` / `commentsNextPageNumber`); the write tools carry
-accurate MCP annotations and fuller descriptions.
+Version 0.6.1 was prepared but never tagged or published. The
+[changelog](CHANGELOG.md) lists the other changes since 0.6.0.
 
 The general procedure for moving an existing deployment to a target release —
 reading that release's breaking changes, mapping them onto the tool clients
@@ -205,12 +257,8 @@ release-specific facts stay in the changelog and in this README.
 
 ## Install from GitHub
 
-```sh
-git clone https://github.com/SureForgeTech/sureforge-zendesk.git
-cd sureforge-zendesk/plugins/zendesk-connector
-npm ci
-npm run build
-```
+Build the server as in the [Quickstart](#quickstart); the plugin and the MCP
+client configuration below both run that build.
 
 ### Install as a Codex plugin
 
@@ -220,6 +268,9 @@ From the repository root:
 codex plugin marketplace add "$PWD"
 codex plugin add zendesk-connector@abd-enterprises
 ```
+
+The marketplace id is still `abd-enterprises`, the name of an earlier owner, so
+that existing installs keep working.
 
 The plugin bundles a local STDIO MCP server. Restart the Codex client after
 installation.
@@ -244,29 +295,15 @@ environment configuration.
 
 ## Container image
 
-**Not published yet.** The release workflow builds a container image, but no
-image has been published under `ghcr.io/sureforgetech` so far. Until one is,
-run the server from a checkout or the npm package as described above. The rest
-of this section describes the intended image and will apply once the first one
-is published; replace the placeholder reference below with the real one then.
-
-Every released version publishes a container image to GitHub Container
-Registry. The image tag is the version without its leading `v`, so the image
-reference follows this pattern:
-
-```text
-ghcr.io/sureforgetech/<image>:<version>
-```
-
-Images are published per version tag only. The release workflow does not
-publish a `latest` tag, so pull the version you intend to run:
+No image is published for this repository, so build one from the repository
+root:
 
 ```sh
-docker pull ghcr.io/sureforgetech/<image>:<version>
+docker build -t zendesk-mcp plugins/zendesk-connector
 ```
 
-The image entrypoint is the STDIO MCP server, so keep stdin attached and map
-the OAuth environment variables listed in [Configuration](#configuration):
+The image runs the STDIO MCP server, so keep stdin attached and pass the
+settings listed in [Configuration](#configuration):
 
 ```sh
 docker run --rm -i \
@@ -274,20 +311,8 @@ docker run --rm -i \
   -e ZENDESK_OAUTH_MODE=client_credentials \
   -e ZENDESK_OAUTH_CLIENT_ID=your-client-identifier \
   -e ZENDESK_OAUTH_CLIENT_SECRET=your-client-secret \
-  ghcr.io/sureforgetech/<image>:<version>
+  zendesk-mcp
 ```
-
-`ZENDESK_SUBDOMAIN` (or `ZENDESK_BASE_URL`) and the OAuth credentials are
-required; the configuration check fails without them. `ZENDESK_OAUTH_MODE`
-selects the flow: `client_credentials` above, or `authorization_code` with a
-mounted token file.
-
-The image healthcheck runs `node dist/index.js --healthcheck`, so the
-container reports unhealthy until the OAuth configuration is present. Healthy
-means the base URL, OAuth mode, and credentials are set and well-formed and
-the tool policy (`ZENDESK_ALLOWED_TOOLS` / `ZENDESK_READ_ONLY`) is valid — an
-unset policy is valid, the defaults apply — not that any of it is correct or
-that Zendesk is reachable, so use the `zendesk_status` tool for readiness.
 
 For authorization-code deployments, mount the owner-only OAuth client and
 token files instead of placing secrets in the image:
@@ -298,14 +323,15 @@ docker run --rm -i \
   -e ZENDESK_OAUTH_CLIENT_FILE=/secrets/client.json \
   -e ZENDESK_OAUTH_TOKEN_FILE=/secrets/oauth.json \
   -v "$HOME/.config/codex-zendesk:/secrets" \
-  ghcr.io/sureforgetech/<image>:<version>
+  zendesk-mcp
 ```
 
 The container runs as the unprivileged `node` user, so the mounted client
 file must be readable by it and the token file writable by it.
 
-To build the image from source instead, see the connector's
-[Container instructions](plugins/zendesk-connector/README.md#container).
+The image healthcheck runs `node dist/index.js --healthcheck`. Healthy means
+the settings are present and well-formed, not that they are correct or that
+Zendesk is reachable; use the `zendesk_status` tool for that.
 
 ## Configure Zendesk OAuth
 
@@ -461,11 +487,8 @@ was given can be compared. Nothing it prints contacts Zendesk.
 npm run doctor -- --tools
 ```
 
-The `npm run` form is for a git checkout: it rebuilds first, so it needs the
-dev dependencies that `npm ci` installs. An installed package ships only
-`dist` (no sources or `tsconfig`), so there the direct form is the only one —
-`node node_modules/@abd-enterprises/zendesk-mcp/dist/index.js --doctor`, or
-`zendesk-mcp --doctor` when the package's `bin` entry is on your `PATH`.
+The `npm run` form rebuilds first, so it needs the dev dependencies that
+`npm ci` installs. The direct form runs the build you already have.
 
 A clean run of the doctor prints one all-clear line on stdout and exits 0 —
 `npm run --silent doctor` suppresses npm's own script banners, so exactly one
@@ -510,8 +533,8 @@ node plugins/zendesk-connector/dist/index.js --healthcheck
 
 The same check runs as `npm run healthcheck` from `plugins/zendesk-connector`,
 and the logout that revokes the token and removes the stored credentials runs
-as `npm run logout` there. Both run the built output, so a checkout needs
-`npm run build` first; an installed package already ships `dist`.
+as `npm run logout` there. Both run the built output, so run `npm run build`
+first.
 
 A valid configuration prints `{"healthcheck":"ok"}` on stdout and exits 0. A
 missing or invalid one prints `{"healthcheck":"fail","error":"..."}` on stderr
@@ -562,28 +585,39 @@ response that asks for no delay is retried.
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
+`client.json` is `~/.config/codex-zendesk/client.json`, or the file
+`ZENDESK_OAUTH_CLIENT_FILE` names. Restart the server after a change.
+
+| Symptom | Fix |
 | --- | --- |
-| `Zendesk connector is not configured. Set ZENDESK_SUBDOMAIN or ZENDESK_BASE_URL.` | No account identifier reached the server. Set `ZENDESK_SUBDOMAIN` (or `ZENDESK_BASE_URL`), or add `"subdomain"` (or `"baseUrl"`) to `~/.config/codex-zendesk/client.json`. Environment variables override the file. |
-| `Zendesk OAuth is not configured. Set OAuth client credentials and run npm run oauth:setup...` | The OAuth client id and secret are missing. Set `ZENDESK_OAUTH_CLIENT_ID` and `ZENDESK_OAUTH_CLIENT_SECRET`, or add them to `client.json`. |
-| `ZENDESK_OAUTH_CLIENT_ID and ZENDESK_OAUTH_CLIENT_SECRET are required for this OAuth mode.` | `ZENDESK_OAUTH_MODE` (in the environment or as `"mode"` in `client.json`) is set explicitly and either credential is missing. Set both values (environment or `client.json`) as in the row above. |
-| `No refresh token found in ...`, `OAuth token file ... does not contain an access_token.`, or `Unable to read OAuth token file ...` | The authorization-code token store is missing, unparseable, or incomplete (an `access_token` the server needs to act, or the `refresh_token` that renews it). Run `npm run oauth:setup` again, and check `ZENDESK_OAUTH_TOKEN_FILE` if the file lives elsewhere. The doctor's variant ending `Check that the path exists and this user can access it.` means the file exists but this user cannot open it — fix its ownership or permissions instead of re-running setup (the port is not checked for it). |
-| `OAuth token file ... is not a regular file.` | Something other than a file sits at the token path, usually a directory. Setup's atomic write cannot replace it, so remove the directory (or fix `ZENDESK_OAUTH_TOKEN_FILE`) instead of re-running setup; the doctor skips the port check because the repair needs no port. |
-| `OAuth token file ... is the OAuth client file. Set ZENDESK_OAUTH_TOKEN_FILE to a different path...` | The resolved token path names the OAuth client file itself — usually because `ZENDESK_OAUTH_TOKEN_FILE` names the same file as `ZENDESK_OAUTH_CLIENT_FILE` (or as the default client path), and sometimes because the client file's own `tokenFile` field points at the client file. Re-running setup would replace the client credentials with the token, so point the token variable — or the field — at a different path instead; the doctor skips the port check because the repair needs no port. `--logout` refuses to delete the file for the same reason. |
-| `The Zendesk OAuth client file must be readable only by its owner (chmod 600).` | The operations console reads the same client file and refuses to use it when it is accessible to group or others. The console itself keeps running: its dashboard answers `503` with this message in its `error` field and the console logs the reason, so the secret is never read into memory and never posted to the account. Run `chmod 600 ~/.config/codex-zendesk/client.json` (or fix the file `ZENDESK_OAUTH_CLIENT_FILE` names). The console skips this check on Windows, where Node reports synthetic permission bits regardless of the file's ACLs. |
-| `OAuth client configuration ... must be readable only by its owner (chmod 600).` | The client file is accessible to group or others. Run `chmod 600 ~/.config/codex-zendesk/client.json` (or fix the file `ZENDESK_OAUTH_CLIENT_FILE` names). The connector skips this check on Windows, where Node reports synthetic permission bits regardless of the file's ACLs. |
-| `OAuth client configuration ... has a "tokenFile" value that must be a non-empty path string.` | The `"tokenFile"` field in `client.json` holds a JSON value that is not a non-empty string (for example a number or `""`). Set it to an absolute path such as `/Users/you/.config/codex-zendesk/oauth.json` — the connector reads the field verbatim, does not expand `~`, and resolves a relative path against the server process's working directory, which the client that starts the server chooses — or remove the field to use the default (or `ZENDESK_OAUTH_TOKEN_FILE`). The doctor reports this as an ordinary configuration problem and skips the checks that depend on it; `--logout` reports it and still clears the local credentials. |
-| `OAuth client configuration ... has a "baseUrl" value that must be a string.` (or `"subdomain"`) | The `"baseUrl"` or `"subdomain"` field in `client.json` holds a JSON value that is not a string (for example a number; `null` counts as wrong-typed, not unset). The field is checked where the file is read, so an environment variable that would override it does not rescue a wrong-typed value: fix the field, or remove it and use `ZENDESK_SUBDOMAIN` / `ZENDESK_BASE_URL`. |
-| `ZENDESK_READ_ONLY must be 1, true, 0, or false.` | The read-only flag holds an unrecognized value. Set it to `1` (or `true`) to enable, `0` (or `false`) to disable, or unset it. |
-| `ZENDESK_READ_ONLY conflicts with write tools in ZENDESK_ALLOWED_TOOLS: ...` | Read-only mode is on but the allowlist names write tools. Remove those names from `ZENDESK_ALLOWED_TOOLS`, or unset `ZENDESK_READ_ONLY` if writes are intended. |
-| `OAuth token file ... must be readable only by its owner (chmod 600).` | Reported by the doctor as a failing check (exit 1): the token store is accessible to group or others. Run `chmod 600 ~/.config/codex-zendesk/oauth.json` (or fix the file `ZENDESK_OAUTH_TOKEN_FILE` names). The server itself does not check the token file's permissions, so only the doctor surfaces this. The doctor skips this check on Windows, where Node reports synthetic permission bits regardless of the file's ACLs. |
-| `ZENDESK_OAUTH_CALLBACK_PORT must be an integer from 1 to 65535, written as decimal digits (for example 3219).` | Reported by the doctor and by `npm run oauth:setup`: the port variable does not parse as a port number. Set it to decimal digits naming an integer from 1 to 65535 (for example `3219`), or unset it to use the default. |
-| `npm run oauth:setup` fails to listen on port 3219, or the doctor reports `npm run oauth:setup cannot listen on port 3219: another process holds the port ...` | Another process holds the port (often an earlier setup still waiting for authorization); the doctor reports this before setup runs whenever re-running setup is the remedy for the token problem — the token file is missing, unparseable, or lacks a token field (a path or permission problem skips the port check). Set `ZENDESK_OAUTH_CALLBACK_PORT` to a free port and register that exact callback URL on the OAuth client in Zendesk — the redirect URI must match. If the doctor instead reports `... this user cannot bind the port ...`, the OS refused the bind attempt itself — the errno it prints names the cause (a port below 1024 needs elevated privileges; a higher port can be refused by a sandbox, a firewall, or exhausted file descriptors) — no other process is holding it. |
-| The browser opens but Zendesk reports an authorization error | Usually the OAuth client's registered callback URL does not exactly match `http://127.0.0.1:3219/callback` — or the URL for your `ZENDESK_OAUTH_CALLBACK_PORT`; scheme, host, port, and path all count. Correct it in Admin Center, run setup again, then restart the server so it picks up the fresh token. Declining consent or a declined scope produces the same symptom. |
-| Tool calls fail with `Zendesk API request failed: HTTP 403 ...` | Usually the granted scope does not cover the tool, or the account's role lacks the underlying permission. Add the scope to `ZENDESK_OAUTH_SCOPE` (and, if the OAuth client has allowed scopes configured in Admin Center, add it there too — otherwise setup fails with `HTTP 400 invalid_scope`): authorization-code mode re-runs `npm run oauth:setup` so the larger grant replaces the stored token, client-credentials mode carries it on the next token request, and `access_token` mode cannot change it — obtain a token with the needed scope there. Then restart the server so it loads the new configuration. |
-| A desktop MCP client reports "not configured" although your shell works | Desktop applications do not inherit shell exports. Put the settings in `~/.config/codex-zendesk/client.json`, which the server reads when the environment is empty. |
-| You want to check the configuration without serving | Run `node dist/index.js --healthcheck` from `plugins/zendesk-connector` (or `node plugins/zendesk-connector/dist/index.js --healthcheck` from the repository root). Healthy means the configuration is present and well-formed and the tool policy is valid (an unset policy applies the defaults) — not that Zendesk is reachable or that authorization succeeded (see [Healthcheck and shutdown](#healthcheck-and-shutdown)); use `zendesk_status` for readiness. The check never contacts Zendesk and never prints credentials. |
-| You want one diagnosis for the whole setup | Run `npm run doctor` from `plugins/zendesk-connector` (or `node plugins/zendesk-connector/dist/index.js --doctor` from the repository root; the script rebuilds first and needs the dev dependencies from `npm ci`, so a pruned install uses the direct form). It runs the healthcheck's validation and adds the setup-only checks: the callback port's validity and availability, and the stored token file's state (details in [Doctor preflight](#doctor-preflight)). One actionable line per failing check on stderr, exit 1; a single all-clear line on stdout, exit 0 (use `npm run --silent doctor` when counting lines — npm's own script banners are extra stdout lines). |
+| `Zendesk connector is not configured. Set ZENDESK_SUBDOMAIN or ZENDESK_BASE_URL.` | Set one of the two, or add `"subdomain"` to `client.json`. |
+| `Zendesk OAuth is not configured. Set OAuth client credentials and run npm run oauth:setup...` | Set `ZENDESK_OAUTH_CLIENT_ID` and `ZENDESK_OAUTH_CLIENT_SECRET`, or add `"clientId"` and `"clientSecret"` to `client.json`. |
+| `ZENDESK_OAUTH_CLIENT_ID and ZENDESK_OAUTH_CLIENT_SECRET are required for this OAuth mode.` | The mode is set but a credential is missing. Set both, as in the row above. |
+| A desktop MCP client reports "not configured" although your shell works | Desktop applications do not see shell exports. Put the settings in `client.json`. |
+| `No refresh token found in ...`, `OAuth token file ... does not contain an access_token.` or `Unable to read OAuth token file ...` | Run `npm run oauth:setup` again. If the doctor says the file exists but cannot be opened, fix its owner or permissions instead. |
+| `OAuth token file ... is not a regular file.` | Usually a directory sits at that path. Remove it, or fix `ZENDESK_OAUTH_TOKEN_FILE`. |
+| `OAuth token file ... is the OAuth client file. ...` | Point `ZENDESK_OAUTH_TOKEN_FILE`, or `"tokenFile"` in `client.json`, at another path. Setup would otherwise overwrite your client credentials. |
+| `... must be readable only by its owner (chmod 600).` | Run `chmod 600` on the file the message names. The connector and the console refuse a shared client file; only the doctor checks the token file. Windows skips this check. |
+| `... has a "tokenFile" value that must be a non-empty path string.` | Use an absolute path, because `~` is not expanded, or remove the field to use the default. |
+| `... has a "baseUrl" value that must be a string.` (or `"subdomain"`) | Fix or remove the field in `client.json`. An environment variable does not override a value of the wrong type. |
+| `ZENDESK_READ_ONLY must be 1, true, 0, or false.` | Use one of those values, or unset it. |
+| `ZENDESK_READ_ONLY conflicts with write tools in ZENDESK_ALLOWED_TOOLS: ...` | Remove the named tools from `ZENDESK_ALLOWED_TOOLS`, or unset `ZENDESK_READ_ONLY`. |
+| `ZENDESK_OAUTH_CALLBACK_PORT must be an integer from 1 to 65535, ...` | Use decimal digits, for example `3219`, or unset it. |
+| `... cannot listen on port 3219: another process holds the port ...` | Often an earlier setup is still waiting. Stop it, or set `ZENDESK_OAUTH_CALLBACK_PORT` to a free port and register the new callback URL in Zendesk. |
+| `... this user cannot bind the port ...` | The system refused the port. Use one above 1023, and check for a sandbox or firewall. |
+| The browser opens but Zendesk reports an authorization error | The callback URL registered in Zendesk must match `http://127.0.0.1:3219/callback` exactly, with your port if you changed it. Then run setup again. |
+| Tool calls fail with `Zendesk API request failed: HTTP 403 ...` | The token lacks a scope, or the Zendesk role lacks the permission. See [Fixing a missing scope](#fixing-a-missing-scope). |
+| You want to check the setup | Run `npm run doctor`. It does not contact Zendesk; the `zendesk_status` tool does. |
+
+### Fixing a missing scope
+
+1. Add the scope to `ZENDESK_OAUTH_SCOPE`, which replaces the whole default
+   list. If the OAuth client in Admin Center has allowed scopes, add it there
+   too; otherwise Zendesk answers `400 invalid_scope`.
+2. Get a new token. In `authorization_code` mode run `npm run oauth:setup`
+   again. In `client_credentials` mode the next token request asks for it. In
+   `access_token` mode supply a new token.
+3. Restart the server.
 
 ## Development
 
@@ -602,8 +636,8 @@ and no network beyond loopback.
 ## Security
 
 Do not commit OAuth client secrets, access tokens, refresh tokens, or token
-files. See [SECURITY.md](SECURITY.md) for vulnerability reporting and the
-project's credential-handling policy.
+files. Report a vulnerability privately, as [SECURITY.md](SECURITY.md)
+describes; it also holds the credential-handling policy.
 
 ## Project status
 
