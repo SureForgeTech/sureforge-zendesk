@@ -175,7 +175,25 @@ test("a refresh that times out keeps the stored token and names the way back", {
   assert.equal(await readFile(tokenFile, "utf8"), stored);
 });
 
-test("a failure that is not a timeout keeps its own error", async () => {
+test("a write whose connection drops says it may have happened", { timeout: 10_000 }, async (ctx) => {
+  const zendesk = await startZendesk(ctx, (request) => {
+    request.socket.destroy();
+  });
+  await assert.rejects(
+    clientFor(zendesk.baseUrl).request("/tickets.json", {
+      method: "POST",
+      body: { ticket: {} },
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof ZendeskError);
+      assert.match(error.message, /fetch failed\. The change may still have been made/);
+      return true;
+    },
+  );
+  assert.deepEqual(zendesk.requests, ["POST /api/v2/tickets.json"]);
+});
+
+test("a read that fails without a timeout keeps its own error", async () => {
   const refused = new TypeError("fetch failed");
   const client = new ZendeskClient(
     clientFor("http://127.0.0.1:1").config,
