@@ -441,6 +441,16 @@ export async function getOAuthToken() {
   return tokenRequest;
 }
 
+// Why the client file could not be read, without the error's own text.
+function unreadableReason(error) {
+  if (error instanceof SyntaxError) return "it is not valid JSON";
+  if (error?.code === "ENOENT") return "it does not exist";
+  if (error?.code === "EACCES" || error?.code === "EPERM") {
+    return "this user has no permission to read it";
+  }
+  return "it could not be opened";
+}
+
 async function requestToken() {
   const path = process.env.ZENDESK_OAUTH_CLIENT_FILE ||
     join(homedir(), ".config", "codex-zendesk", "client.json");
@@ -468,9 +478,12 @@ async function requestToken() {
   } catch (error) {
     if (error instanceof ConsoleError) throw error;
     // A parse error can carry a fragment of the file in its text on some
-    // Node versions — the client id or the secret — so the reason is logged
-    // and not shown.
-    console.error(`[operations-console] the client file ${path} could not be read:`, error);
+    // Node versions — the client id or the secret — so the log gets a fixed
+    // reason. It names the setting and not its value, which could be the
+    // secret itself when someone pasted that in place of the path.
+    console.error(
+      `[operations-console] the client file (ZENDESK_OAUTH_CLIENT_FILE, or the default client.json) could not be read: ${unreadableReason(error)}.`,
+    );
     throw new ConsoleError("The Zendesk OAuth client file could not be read.");
   }
   const baseUrl = resolveConsoleBaseUrl(client);
@@ -509,6 +522,13 @@ async function requestToken() {
     );
   }
   const payload = await response.json();
+  // The runtime refuses a header with such a character, and its error, which
+  // the console logs, quotes the token.
+  if (/[^\t\x20-\x7e\x80-\xff]/.test(payload.access_token)) {
+    throw new ConsoleError(
+      "The access token in the Zendesk OAuth response contains a line break or another character that a request cannot carry.",
+    );
+  }
   tokenCache = {
     value: payload.access_token,
     expiresAt: Date.now() + (payload.expires_in || 3600) * 1000,
@@ -749,7 +769,13 @@ app.get("/api/overview", async (_request, response) => {
   } catch (error) {
     // The reason is logged for the operator; only a message the console wrote
     // itself reaches the browser.
-    const detail = error instanceof Error ? error.message : String(error);
+    // The parser quotes the answer it could not read, which can hold a token.
+    const detail =
+      error instanceof SyntaxError
+        ? "the account sent an answer that is not valid JSON"
+        : error instanceof Error
+          ? error.message
+          : String(error);
     console.error(`[operations-console] the dashboard could not be read: ${detail}`);
     response.status(503).json({
       connected: false,

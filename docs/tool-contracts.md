@@ -399,6 +399,11 @@ Errors that map from the client layer:
   timed out: ...` and no `status`, and the connector does not send it again.
   When it was a create, an update or a comment, Zendesk may still have carried
   it out: look at the ticket, or search for it, before repeating the call.
+- A write whose connection fails says which of two cases applies. If no
+  connection could be made (`ECONNREFUSED`, `ENOTFOUND` or `EAI_AGAIN`), the
+  request was not sent and nothing was changed. After any other failure,
+  Zendesk may still have carried it out, so look before repeating the call.
+- A write does not follow a redirect. It fails with the redirect's HTTP status.
 - A timed-out token request fails with `Zendesk OAuth sign-in timed out: ...`,
   and the tool's own request was not carried out. In `authorization_code` mode
   Zendesk may already have replaced the refresh token; if the next call is

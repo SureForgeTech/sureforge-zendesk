@@ -12,6 +12,7 @@ import { chmod, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { join } from "node:path";
 import { connect } from "node:net";
+import { inspect } from "node:util";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import {
   allowedHosts,
@@ -402,7 +403,8 @@ test("does not follow a redirect that would carry the client secret", async () =
   }
 });
 
-test("keeps an upstream failure detail out of the browser", async () => {
+test("keeps an upstream failure detail out of the browser and the log", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
   const account = await startBrokenAccount();
   try {
     process.env.ZENDESK_OAUTH_CLIENT_FILE = await writeClientFile(
@@ -413,8 +415,11 @@ test("keeps an upstream failure detail out of the browser", async () => {
     const { status, body } = await getJson(`${consoleServer.baseUrl}/api/overview`);
 
     assert.equal(status, 503);
-    // The browser gets the console's own message. The upstream detail quotes
-    // the response the console could not read, so it stays in the log.
+    // The browser gets the console's own message. The parser's text quotes
+    // the response the console could not read, so the log does not get it.
+    const log = inspect(logged.mock.calls.map((call) => call.arguments));
+    assert.match(log, /the account sent an answer that is not valid JSON/);
+    assert.doesNotMatch(log, /invented/);
     assert.equal(body.error, "Zendesk is unavailable");
     assert.ok(
       !JSON.stringify(body).includes("invented-client-secret"),

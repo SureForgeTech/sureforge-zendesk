@@ -61,7 +61,9 @@ npm run doctor
 
 ### 3. Ask for something
 
-Add the server to your MCP client, with the write tools off to begin with:
+Add the server to your MCP client. The three write tools are on unless you turn
+them off. On `main`, this configuration turns them off to begin with; v0.6.0
+needs [a different setting](#if-you-run-v060):
 
 ```json
 {
@@ -565,7 +567,7 @@ server writes `server_start` and `server_shutdown` events to stderr.
 | `ZENDESK_REQUEST_TIMEOUT_MS` | `30000` | Longest one request to Zendesk may take, from 1000 to 300000 ([timeouts](docs/tool-contracts.md#error-contract)) |
 | `ZENDESK_HEALTHCHECK` | | Set to `1` or `true` to validate the configuration and exit instead of serving |
 | `ZENDESK_ALLOWED_TOOLS` | All compiled tools | Comma-separated subset of tool names to serve |
-| `ZENDESK_READ_ONLY` | | Set to `1` or `true` to serve only the read tools; a `ZENDESK_ALLOWED_TOOLS` value naming a write tool is then rejected at startup |
+| `ZENDESK_READ_ONLY` | | Set to `1` or `true` to serve only the read tools; a `ZENDESK_ALLOWED_TOOLS` value naming a write tool is then rejected at startup. When it is unset, the write tools stay on. It has no effect in v0.6.0 |
 | `ZENDESK_SHUTDOWN_TIMEOUT_MS` | `5000` | Milliseconds before a hung shutdown is force-exited |
 
 Secret storage and secret-manager patterns: [Secrets and storage](docs/secrets-and-storage.md).
