@@ -514,9 +514,26 @@ export class ZendeskOAuth {
   }
 }
 
+/** What to check when Zendesk answers with a redirect. */
+export const CHECK_ZENDESK_ADDRESS =
+  "Check the Zendesk address in ZENDESK_BASE_URL or ZENDESK_SUBDOMAIN, or in the client file.";
+
+/** True for a redirect answer to a request that does not follow one. */
+export function isRedirect(response: Response): boolean {
+  return response.status >= 300 && response.status < 400;
+}
+
+/** Frees the connection of an answer whose body is not read. */
+export function dropBody(response: Response): void {
+  void response.body?.cancel().catch(() => undefined);
+}
+
 /**
  * Sends one request to the OAuth token endpoint under the time limit. It is
  * never repeated here: a code or a refresh token can be used only once.
+ *
+ * A redirect is not followed: it would carry the client secret, and the code
+ * or the refresh token, to an address that was never validated.
  */
 export async function requestToken(
   fetcher: typeof fetch,
@@ -535,7 +552,15 @@ export async function requestToken(
         },
         body: JSON.stringify(body),
         signal,
+        redirect: "manual",
       });
+      if (isRedirect(response)) {
+        dropBody(response);
+        throw new ZendeskAuthError(
+          `Zendesk OAuth sign-in was answered with a redirect (HTTP ${response.status}), which the connector does not follow. ${CHECK_ZENDESK_ADDRESS}`,
+          response.status,
+        );
+      }
       return { response, text: await response.text() };
     });
   } catch (error) {

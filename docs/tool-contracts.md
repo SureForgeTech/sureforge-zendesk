@@ -404,7 +404,9 @@ Errors that map from the client layer:
   request was not sent and nothing was changed. After any other failure,
   Zendesk may still have carried it out, so look before repeating the call.
 - A write does not follow a redirect. It fails with the redirect's HTTP status,
-  and Zendesk may still have carried it out.
+  and Zendesk may still have carried it out. Check the Zendesk address.
+- A token request does not follow a redirect either, because it carries
+  credentials. The sign-in fails and names the address settings to check.
 - A timed-out token request fails with `Zendesk OAuth sign-in timed out: ...`,
   and the tool's own request was not carried out. In `authorization_code` mode
   Zendesk may already have replaced the refresh token; if the next call is

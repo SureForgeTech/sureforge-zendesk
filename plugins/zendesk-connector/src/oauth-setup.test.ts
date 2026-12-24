@@ -813,6 +813,42 @@ test("a token exchange that gets no answer ends at the time limit", { timeout: 2
   assert.equal(requests.length, 1);
 });
 
+test("the token exchange does not follow a redirect to another host", async (t) => {
+  const received: string[] = [];
+  const other = createServer((request, response) => {
+    received.push(`${request.method} ${request.url}`);
+    response.end("{}");
+  });
+  const account = createServer((request, response) => {
+    request.resume();
+    response.writeHead(307, { location: `${address(other)}/oauth/tokens` });
+    response.end();
+  });
+  const address = (server: typeof other) => {
+    const bound = server.address();
+    assert.ok(bound !== null && typeof bound === "object");
+    return `http://127.0.0.1:${bound.port}`;
+  };
+  for (const server of [other, account]) {
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    t.after(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+  }
+
+  const { result } = await runExchange((_input, init) =>
+    fetch(`${address(account)}/oauth/tokens`, init),
+  );
+  assert.ok(result instanceof Error);
+  assert.match(
+    result.message,
+    /answered with a redirect \(HTTP 307\).* Check the Zendesk address in ZENDESK_BASE_URL/,
+  );
+  assert.doesNotMatch(result.message, /example-/);
+  assert.deepEqual(received, []);
+});
+
 /**
  * Drives the browser-authorization flow as far as the token exchange and
  * returns the settled outcome together with everything the exchange was

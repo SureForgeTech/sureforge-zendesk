@@ -1,0 +1,2 @@
+- [Security] OAuth token requests, for the browser sign-in, a refresh and client credentials, no longer follow HTTP redirects, so the client secret and the code or refresh token go only to the configured address. The error names the settings to check.
+- [Fixed] A write that is answered with a redirect now says to check the Zendesk address.

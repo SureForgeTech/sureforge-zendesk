@@ -269,7 +269,7 @@ test("a write says nothing was sent only when no connection was made", { timeout
   });
   await assert.rejects(
     clientFor(zendesk.baseUrl).request("/tickets.json", write),
-    /HTTP 303 See Other\. The change may still have been made/,
+    /HTTP 303 See Other\. .*Check the Zendesk address in ZENDESK_BASE_URL .*The change may still have been made/,
   );
   assert.ok(released);
   await released;
