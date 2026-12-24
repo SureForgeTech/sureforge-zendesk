@@ -240,6 +240,21 @@ export function buildConfig(saved: OAuthClientFile): ZendeskConfig {
 }
 
 /**
+ * Why a credential file could not be read, in words of our own. The parser's
+ * message quotes the text around the mistake, which can be a secret, so
+ * neither it nor any other error text is passed on.
+ */
+function unreadableReason(error: unknown): string {
+  if (error instanceof SyntaxError) return "it is not valid JSON";
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  if (code === "ENOENT") return "the file does not exist";
+  if (code === "EACCES" || code === "EPERM") {
+    return "this user has no permission to read it";
+  }
+  return "the file could not be opened";
+}
+
+/**
  * Reads the OAuth client file and checks that it is safe to use: a regular
  * file, readable only by its owner, and a JSON object whose account fields
  * are strings.
@@ -301,9 +316,7 @@ export function readOAuthClientFile(clientFile: string): OAuthClientFile {
     }
     if (error instanceof ZendeskAuthError) throw error;
     throw new ZendeskAuthError(
-      `Unable to read OAuth client configuration ${clientFile}.`,
-      undefined,
-      error instanceof Error ? error.message : String(error),
+      `Unable to read OAuth client configuration ${clientFile}: ${unreadableReason(error)}.`,
     );
   }
 }
@@ -479,7 +492,7 @@ export class ZendeskOAuth {
       throw new ZendeskAuthError(
         `Unable to read OAuth token file ${this.config.tokenFile}. Run npm run oauth:setup from the plugin directory.`,
         undefined,
-        error instanceof Error ? error.message : String(error),
+        unreadableReason(error),
       );
     }
 

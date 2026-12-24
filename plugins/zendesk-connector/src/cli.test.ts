@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -256,6 +257,42 @@ test("starting without usable settings prints one line and exits 1", async () =>
     assert.match(result.stderr, /^Zendesk connector could not start: .+\n$/);
     assert.match(result.stderr, reason);
     assert.match(result.stderr, /--doctor/);
+  }
+});
+
+test("a client file that cannot be read is reported with a reason and no secret", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "zendesk-cli-client-file-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const missing = join(directory, "missing.json");
+  const invalid = join(directory, "invalid.json");
+  const locked = join(directory, "locked.json");
+  // The parser quotes the text next to the mistake: here, the secret.
+  const secret = "invented-secret";
+  await writeFile(invalid, `{"clientSecret":${secret}}`, { mode: 0o600 });
+  assert.throws(() => JSON.parse(`{"clientSecret":${secret}}`), /invented/);
+  await writeFile(locked, `{"clientSecret":"${secret}"}`, { mode: 0o600 });
+  await chmod(locked, 0o000);
+
+  const cases: Array<[string, string]> = [
+    [missing, "the file does not exist"],
+    [invalid, "it is not valid JSON"],
+  ];
+  // Windows has no such mode, and root may read any file.
+  if (process.platform !== "win32" && process.getuid?.() !== 0) {
+    cases.push([locked, "this user has no permission to read it"]);
+  }
+  for (const [clientFile, reason] of cases) {
+    for (const args of [[], ["--doctor"], ["--healthcheck"]]) {
+      const result = await runCli(args, {
+        ...withoutZendeskEnv(),
+        ZENDESK_OAUTH_CLIENT_FILE: clientFile,
+      });
+      assert.equal(result.code, 1);
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, /Unable to read OAuth client configuration /);
+      assert.ok(result.stderr.includes(`: ${reason}.`), result.stderr);
+      assert.doesNotMatch(result.stderr, /invented|clientSecret/);
+    }
   }
 });
 

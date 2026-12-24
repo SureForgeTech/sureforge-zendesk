@@ -11,6 +11,7 @@ import {
   ZendeskAuthError,
   ZendeskOAuth,
   getConfig,
+  readOAuthClientFile,
   removeTokenFile,
   resolveTokenFile,
   revokeCurrentToken,
@@ -25,6 +26,27 @@ const originalFetch = globalThis.fetch;
 afterEach(() => {
   process.env = { ...originalEnv };
   globalThis.fetch = originalFetch;
+});
+
+test("an unreadable credential file is never quoted in the error", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "zendesk-unreadable-test-"));
+  const file = join(directory, "broken.json");
+  await writeFile(file, '{"access_token":invented-secret}', { mode: 0o600 });
+  const quotesNothing = (error: unknown) => {
+    assert.ok(error instanceof ZendeskAuthError);
+    const shown = JSON.stringify([error.message, error.details, String(error.cause)]);
+    assert.match(shown, /it is not valid JSON/);
+    assert.doesNotMatch(shown, /invented|access_token/);
+    return true;
+  };
+  assert.throws(() => readOAuthClientFile(file), quotesNothing);
+  const oauth = new ZendeskOAuth({
+    baseUrl: "https://example.zendesk.com",
+    mode: "authorization_code",
+    tokenFile: file,
+    scope: "tickets:read",
+  });
+  await assert.rejects(oauth.getAccessToken(), quotesNothing);
 });
 
 test("getConfig ignores deprecated API-token credentials", async () => {
