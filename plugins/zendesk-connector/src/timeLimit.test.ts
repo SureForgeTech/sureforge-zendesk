@@ -258,14 +258,15 @@ test("a write says nothing was sent only when no connection was made", { timeout
     await assert.rejects(failWith(code), /The change may still have been made/, code);
   }
 
-  // The write arrived, and its answer points at an address that refuses.
+  // The write arrived, and its answer points at an address that refuses. The
+  // body never comes, and the status is reported all the same.
   const zendesk = await startZendesk(ctx, (_request, response) => {
     response.writeHead(303, { location: `${closedUrl}/elsewhere` });
-    response.end();
+    response.flushHeaders();
   });
   await assert.rejects(
     clientFor(zendesk.baseUrl).request("/tickets.json", write),
-    /HTTP 303/,
+    /HTTP 303 See Other\. The change may still have been made/,
   );
   assert.deepEqual(zendesk.requests, ["POST /api/v2/tickets.json"]);
 });

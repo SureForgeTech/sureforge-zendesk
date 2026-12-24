@@ -142,6 +142,11 @@ export class ZendeskClient {
               return { response, text: "", retryAfterMs };
             }
           }
+          // The status of a redirect is the answer, so a body that stalls or
+          // breaks must not replace it.
+          if (isRedirectedWrite(method, response)) {
+            return { response, text: "" };
+          }
           return { response, text: await response.text() };
         },
       );
@@ -159,7 +164,8 @@ export class ZendeskClient {
       const payload = text ? safeJson(text) : undefined;
       if (!response.ok) {
         throw new ZendeskError(
-          `Zendesk API request failed: HTTP ${response.status} ${response.statusText}`,
+          `Zendesk API request failed: HTTP ${response.status} ${response.statusText}` +
+            (isRedirectedWrite(method, response) ? `. ${WRITE_MAY_HAVE_HAPPENED}` : ""),
           response.status,
           {
             response: payload ?? text,
@@ -254,6 +260,11 @@ function authorizationHeader(token: string, mode: ZendeskConfig["mode"]): string
     );
   }
   return value;
+}
+
+/** True for a write that was answered with a redirect, which is not followed. */
+function isRedirectedWrite(method: string, response: Response): boolean {
+  return method !== "GET" && response.status >= 300 && response.status < 400;
 }
 
 /** The system's code for a failed connection, which fetch keeps as the cause. */

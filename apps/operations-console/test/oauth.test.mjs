@@ -82,6 +82,14 @@ test("reports the status of a failed token request", async () => {
   assert.equal(mock.state.tokenRequests.length, 1);
 });
 
+test("accepts white space after the access token and no line break inside it", async () => {
+  mock.setTokenResponse(200, { access_token: "dummy-token\r\n" });
+  await getOAuthToken();
+  resetCaches();
+  mock.setTokenResponse(200, { access_token: "dummy-one\ndummy-two" });
+  await assert.rejects(() => getOAuthToken(), /contains a line break/);
+});
+
 test("fails when the client file is not valid JSON", async () => {
   const file = await writeClientFile(directory, "{ not json");
   process.env.ZENDESK_OAUTH_CLIENT_FILE = file;

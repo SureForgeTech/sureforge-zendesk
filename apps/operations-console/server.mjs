@@ -524,7 +524,8 @@ async function requestToken() {
   const payload = await response.json();
   // The runtime refuses a header with such a character, and its error, which
   // the console logs, quotes the token.
-  if (/[^\t\x20-\x7e\x80-\xff]/.test(payload.access_token)) {
+  // White space at the end is fine: the runtime drops it by itself.
+  if (/[^\t\x20-\x7e\x80-\xff]/.test(String(payload.access_token).replace(/[\t\n\r ]+$/, ""))) {
     throw new ConsoleError(
       "The access token in the Zendesk OAuth response contains a line break or another character that a request cannot carry.",
     );

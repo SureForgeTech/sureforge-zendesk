@@ -403,7 +403,8 @@ Errors that map from the client layer:
   connection could be made (`ECONNREFUSED`, `ENOTFOUND` or `EAI_AGAIN`), the
   request was not sent and nothing was changed. After any other failure,
   Zendesk may still have carried it out, so look before repeating the call.
-- A write does not follow a redirect. It fails with the redirect's HTTP status.
+- A write does not follow a redirect. It fails with the redirect's HTTP status,
+  and Zendesk may still have carried it out.
 - A timed-out token request fails with `Zendesk OAuth sign-in timed out: ...`,
   and the tool's own request was not carried out. In `authorization_code` mode
   Zendesk may already have replaced the refresh token; if the next call is
